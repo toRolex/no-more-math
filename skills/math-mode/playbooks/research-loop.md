@@ -17,7 +17,10 @@
 
 ### 阶段 1：Lead 撒网（多路独立并行探索）
 
-3. Lead Agent 依据当前蓝图瓶颈，先从当前宿主对应的数学模型配置（Cursor `~/.cursor/rules/math-models.mdc`、Claude Code `~/.claude/rules/math-models.md`，其余 `~/.agents/math-models.md`）解析并按 `~/.agents/model-availability.md` 校验 `explore swarm` 席位；调用 `swarm` 或 `arena` 并行派出 `N` 条（通常 2 至 4 条）**机制真正不同**的独立路线时，必须把已解析、已验证的数学席位与 effort 作为显式参数传入并覆盖 `pstack` 默认槽位。若所用 `swarm` / `arena` 无法接受显式模型覆盖，或未安装全局 `pstack`，则由 Lead 直接按已解析的数学席位派发隔离 worker（无并发能力时串行降级并如实报告）。
+3. Lead Agent 依据当前蓝图瓶颈，先沿用 [../SKILL.md](../SKILL.md) 按当前宿主解析的数学模型配置（含 `~/.agents/math-models.md` 回退规则）并按 `~/.agents/model-availability.md` 校验 `explore swarm` 席位，再并行派出 `N` 条（通常 2 至 4 条）**机制真正不同**的独立路线：
+   - 若解析得到具体模型 slug，调用 `swarm` 或 `arena` 时必须将该数学席位与 effort 作为显式参数传入以覆盖 `pstack` 默认槽位；
+   - 若配置为别名 `auto` 或 `inherit-parent`，须按 `setup-math-mode` 约定省略显式模型参数以继承主会话模型；
+   - 若所用 `swarm` / `arena` 无法接受显式覆盖、在省略模型参数时会改用其自身默认模型，或未安装全局 `pstack`，则由 Lead 直接按上述已解析规则派发隔离 worker（无并发能力时串行降级并如实报告）。
 4. 每条 worker 的 kickoff 首行必须为 `Read <path>/worker.md before anything else.`，明确各自独立写入路径（禁止写冲突），并注入当前最新的 Dead-End Ledger 摘要，要求不得重复已知死胡同。原则：`principle-guard-the-context-window`、`principle-exhaust-the-design-space`。
 
 ### 阶段 2：单路 4 步微循环（每条 Branch 独立执行）

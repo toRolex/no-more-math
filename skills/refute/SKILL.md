@@ -37,7 +37,7 @@ disable-model-invocation: true
 
 ### 2. 解析跨家族审稿席位并并行派发（Fan Out）
 
-1. 读取 `~/.agents/model-availability.md`（若存在）与用户级数学模型配置（`~/.agents/math-models.md`、Cursor `~/.cursor/rules/math-models.mdc` 或 Claude Code `~/.claude/rules/math-models.md`）中的 `refute reviewers` 行。
+1. 读取 `~/.agents/model-availability.md`（若存在）与当前宿主对应的数学模型配置（Cursor `~/.cursor/rules/math-models.mdc`、Claude Code `~/.claude/rules/math-models.md`，其余 `~/.agents/math-models.md`；若当前宿主专属文件不存在则回退读取 `~/.agents/math-models.md`）中的 `refute reviewers` 行。
 2. 校验合规性与跨家族要求：
    - 所有选定模型必须合法且未被本机禁用。
    - 审稿席位必须至少覆盖 **2 个不同模型家族**；若配置缺失、不可用或仅剩单一家族，明确向用户报告阻塞并建议先运行 `/setup-math-mode`（或经用户确认后补足跨家族合法席位），不得悄悄退化为单模型自审却宣称通过跨家族对抗。

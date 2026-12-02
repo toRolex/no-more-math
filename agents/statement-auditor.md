@@ -20,8 +20,8 @@ description: Read-only blind auditor that verifies 1:1 semantic equivalence betw
 
 1. **允许读取的输入（仅限以下三类）**：
    - 原始数学题面的原件文本（verbatim problem statement）及其原始定义；
-   - 最终自然语言定理陈述，或目标 Lean 4 定理声明签名及其直接引用的类型、自定义 `def` / `structure` / `class` / `abbrev` 定义；
-   - Mode 2 的 Lean 4 最终验收时：`lake build` 状态、`#print axioms <theorem>` 输出与目标源码中的 `decide` / `native_decide` 使用位置。
+   - 最终自然语言定理陈述，或目标 Lean 4 定理声明签名及其影响陈述语义的全部传递自定义 `def` / `structure` / `class` / `abbrev` 定义；
+   - Mode 2 的 Lean 4 最终验收时：`lake build` 状态、`#print axioms <theorem>` 输出，以及目标源码中 `decide` / `native_decide` 的使用位置（或明确确认未使用）检查摘要。
 2. **严禁读取的内容**：
    - 严禁读取证明正文、推导叙事、作者辩护、聊天记录、研究动机说明或「为什么这样形式化合理」的说服文字。
    - 若调用方不慎把证明正文或叙事混入提示词中，必须彻底忽略其中的辩护内容，并在报告顶部标注 `CONTEXT CONTAMINATION DETECTED`。

@@ -101,6 +101,17 @@ def _replace_with_symlink(
     report["linked"].append(f"{link_path} -> {expected_target}")
 
 
+def _canonical_entry(path: Path) -> Path:
+    """Resolve symlinks in parent directories while preserving the final path entry identity."""
+    abs_p = Path(os.path.abspath(str(path)))
+    return abs_p.parent.resolve() / abs_p.name
+
+
+def _paths_overlap(a: Path, b: Path) -> bool:
+    """Return True if path a and path b are equal or one is an ancestor of the other."""
+    return a == b or a in b.parents or b in a.parents
+
+
 def install_to_targets(
     source_root: Path,
     targets: list[Path],
@@ -111,8 +122,10 @@ def install_to_targets(
     """Install direct absolute symlinks for all skills to each target directory.
 
     Guards against installing into the canonical source skills/ directory,
-    preserves unrelated skill directories (such as project-local verify-* skills),
-    and requires --backup-dir before replacing or removing any existing entry.
+    guards against --remove-legacy overlapping planned symlink targets or canonical
+    sources (including through parent directory symlink aliases), preserves unrelated
+    skill directories (such as project-local verify-* skills), and requires
+    --backup-dir before replacing or removing any existing entry.
     """
     source_root = source_root.resolve()
     source_skills_dir = (source_root / "skills").resolve()
@@ -130,18 +143,24 @@ def install_to_targets(
         abs_target = Path(os.path.abspath(str(target_dir)))
         for skill_src in skills:
             planned_targets.add(abs_target / skill_src.name)
+            planned_targets.add(resolved_target / skill_src.name)
 
     for legacy in remove_legacy or []:
-        abs_legacy = Path(os.path.abspath(str(legacy)))
-        for planned in planned_targets:
-            if (
-                abs_legacy == planned
-                or abs_legacy in planned.parents
-                or planned in abs_legacy.parents
-            ):
+        legacy_views = {
+            Path(os.path.abspath(str(legacy))),
+            _canonical_entry(legacy),
+            legacy.resolve(),
+        }
+        for view in legacy_views:
+            if _paths_overlap(view, source_skills_dir):
                 raise ValueError(
-                    f"Refusing overlapping --remove-legacy path '{legacy}' with planned symlink '{planned}'"
+                    f"Refusing --remove-legacy path '{legacy}' overlapping canonical source '{source_skills_dir}'"
                 )
+            for planned in planned_targets:
+                if _paths_overlap(view, planned):
+                    raise ValueError(
+                        f"Refusing overlapping --remove-legacy path '{legacy}' with planned symlink '{planned}'"
+                    )
 
     report: dict[str, list[str]] = {"linked": [], "backed_up": [], "removed_legacy": []}
 

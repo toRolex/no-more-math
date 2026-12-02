@@ -24,7 +24,7 @@ disable-model-invocation: true
    - 必须同时通过 `#print axioms` 输出与源码扫描核查目标定理及依赖链中是否使用了 `native_decide` 或引入 `Lean.ofReduceBool` / `Lean.trustCompiler`。
    - 若存在 `native_decide`，**严禁**冒充纯内核验收通过：要么替换回内核可验的 `decide`/显式证明，要么经用户明确授权后单列标注为「扩展信任边界（含 `native_decide` / `Lean.ofReduceBool`）」并限制结论措辞。
 5. **上下文隔离的定理陈述盲审**：调用随包规范 [statement-auditor](references/statement-auditor.md) 启动独立只读子代理执行 **Mode 2 最终验收盲审**。
-   - **严格信息隔离**：只向盲审子代理提供（a）自然语言原题面或论文定理原件；（b）目标 Lean 定理最终签名及其影响陈述语义的全部传递自定义定义/结构体源码；（c）`lake build` 构建结果、`#print axioms` 实测输出与 `decide`/`native_decide` 信任边界检查摘要。**严禁提供**证明体（tactics）、作者注释解释、聊天上下文或「为什么这样写等价」的辩护叙事。
+   - **严格信息隔离**：只向盲审子代理提供（a）自然语言原题面或论文定理原件；（b）目标 Lean 定理最终签名及其影响陈述语义的全部传递自定义定义/结构体源码；（c）`lake build` 构建结果、`#print axioms` 实测输出，以及 `decide`/`native_decide` 使用位置（或明确确认未使用）的信任边界检查摘要。**严禁提供**证明体（tactics）、作者注释解释、聊天上下文或「为什么这样写等价」的辩护叙事。
    - **拦截重点**：零 `sorry` 但偷加隐含假设、缩小域、弱化量词/不等式、把核心谓词定义成平凡真值或空集合。
 6. **同步基线记录（`sync_commit`）**：在生成的 `SKILL.md` 中记录覆盖的自然语言稿件路径、Lean 文件路径与当前通过全部门禁的 `sync_commit`。
 

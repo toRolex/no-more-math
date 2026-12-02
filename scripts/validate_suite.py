@@ -135,31 +135,64 @@ CODE_FENCE_RE = re.compile(r"```.*?```", re.S)
 ROLE_ASSIGNMENT_RE = re.compile(r"^\s*[A-Za-z0-9_,/\- ]+\s*:\s*.+$")
 
 
-def _validate_yaml_scalar(key: str, raw_val: str, lineno: int) -> tuple[str | None, str | None]:
-    """Validate a flat YAML scalar value (quoted string or safe plain scalar)."""
+def _parse_quoted_yaml_scalar(key: str, val_clean: str, lineno: int) -> tuple[str | None, str | None]:
+    """Parse a single- or double-quoted YAML scalar, rejecting trailing tokens like '\"A\" \"B\"'."""
+    quote = val_clean[0]
+    i = 1
+    chars: list[str] = []
+    n = len(val_clean)
+    while i < n:
+        ch = val_clean[i]
+        if quote == '"':
+            if ch == "\\" and i + 1 < n:
+                chars.append(val_clean[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                if i != n - 1:
+                    return None, f"trailing content after closing quote for {key!r} at line {lineno}"
+                return "".join(chars), None
+        else:
+            if ch == "'":
+                if i + 1 < n and val_clean[i + 1] == "'":
+                    chars.append("'")
+                    i += 2
+                    continue
+                if i != n - 1:
+                    return None, f"trailing content after closing quote for {key!r} at line {lineno}"
+                return "".join(chars), None
+        chars.append(ch)
+        i += 1
+    return None, f"unclosed quote in frontmatter key {key!r} at line {lineno}"
+
+
+def _validate_yaml_scalar(key: str, raw_val: str, lineno: int) -> tuple[str | None, bool, str | None]:
+    """Validate a flat YAML scalar value, returning (value, is_quoted, error)."""
     val_clean = raw_val.strip()
     if not val_clean:
-        return "", None
+        return "", False, None
     if val_clean[0] in ('"', "'"):
-        quote = val_clean[0]
-        if len(val_clean) < 2 or not val_clean.endswith(quote):
-            return None, f"unclosed quote in frontmatter key {key!r} at line {lineno}"
-        return val_clean[1:-1], None
+        parsed, err = _parse_quoted_yaml_scalar(key, val_clean, lineno)
+        return parsed, True, err
     if val_clean[0] in "[{}>|&*!%@`":
-        return None, f"unsupported YAML indicator in plain scalar for {key!r} at line {lineno}"
+        return None, False, f"unsupported YAML indicator in plain scalar for {key!r} at line {lineno}"
     if ": " in val_clean or val_clean.endswith(":"):
-        return None, f"unquoted colon in YAML plain scalar for {key!r} at line {lineno}: {val_clean!r}"
+        return (
+            None,
+            False,
+            f"unquoted colon in YAML plain scalar for {key!r} at line {lineno}: {val_clean!r}",
+        )
     if " #" in val_clean:
-        return None, f"unquoted inline comment marker in {key!r} at line {lineno}"
-    return val_clean, None
+        return None, False, f"unquoted inline comment marker in {key!r} at line {lineno}"
+    return val_clean, False, None
 
 
-def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, str | None]:
+def parse_frontmatter(text: str) -> tuple[dict[str, str | bool] | None, str | None]:
     """Parse and strictly validate flat YAML frontmatter from a SKILL.md document."""
     match = FRONTMATTER_RE.match(text)
     if not match:
         return None, "missing or unclosed YAML frontmatter block"
-    fields: dict[str, str] = {}
+    fields: dict[str, str | bool] = {}
     for lineno, raw_line in enumerate(match.group(1).splitlines(), start=2):
         if not raw_line.strip() or raw_line.lstrip().startswith("#"):
             continue
@@ -170,18 +203,42 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, str | None]:
             return None, f"malformed YAML frontmatter entry at line {lineno}: {raw_line!r}"
         key, val = raw_line.split(":", 1)
         key_clean = key.strip()
-        parsed_val, val_err = _validate_yaml_scalar(key_clean, val, lineno)
+        parsed_val, is_quoted, val_err = _validate_yaml_scalar(key_clean, val, lineno)
         if val_err or parsed_val is None:
             return None, val_err
-        if key_clean == "disable-model-invocation" and parsed_val not in ("true", "false"):
-            return None, f"disable-model-invocation must be boolean true/false at line {lineno}"
-        fields[key_clean] = parsed_val
+        if key_clean == "disable-model-invocation":
+            if is_quoted or parsed_val not in ("true", "false"):
+                return (
+                    None,
+                    f"disable-model-invocation must be an unquoted YAML boolean true/false at line {lineno}",
+                )
+            fields[key_clean] = parsed_val == "true"
+        else:
+            fields[key_clean] = parsed_val
     return fields, None
 
 
-def has_exact_token(text: str, token: str) -> bool:
-    """Return True only when token appears as a standalone identifier (not a substring like ketchup in ketchup-video)."""
-    return bool(re.search(rf"(?<![A-Za-z0-9_-]){re.escape(token)}(?![A-Za-z0-9_-])", text))
+def extract_section(text: str, heading_prefix: str) -> str:
+    """Extract the body of a level-2 Markdown section whose heading starts with heading_prefix."""
+    lines = text.splitlines()
+    start_idx: int | None = None
+    for idx, line in enumerate(lines):
+        if line.startswith("## ") and heading_prefix in line:
+            start_idx = idx + 1
+            break
+    if start_idx is None:
+        return ""
+    end_idx = len(lines)
+    for idx in range(start_idx, len(lines)):
+        if lines[idx].startswith("## "):
+            end_idx = idx
+            break
+    return "\n".join(lines[start_idx:end_idx])
+
+
+def extract_backtick_tokens(text: str) -> set[str]:
+    """Extract exact single-backticked inline code tokens from a Markdown section."""
+    return set(re.findall(r"`([A-Za-z0-9_-]+)`", strip_code_fences(text)))
 
 
 def strip_code_fences(text: str) -> str:
@@ -302,7 +359,7 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
             )
         if not fm.get("description"):
             errors.append(f"Missing frontmatter description in skills/{skill_name}/SKILL.md")
-        if skill_name in PRINCIPLE_SKILLS and fm.get("disable-model-invocation") != "true":
+        if skill_name in PRINCIPLE_SKILLS and fm.get("disable-model-invocation") is not True:
             errors.append(
                 f"Principle skill skills/{skill_name}/SKILL.md must set disable-model-invocation: true"
             )
@@ -328,39 +385,49 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
         if extra_pb:
             errors.append(f"Unexpected playbooks: {extra_pb}")
 
-    # 5. Routing & README consistency
+    # 5. Routing & README consistency (scoped to declaration sections & backticked tokens)
     entry_md_path = math_mode_dir / "SKILL.md"
     readme_path = root / "README.md"
     entry_text = entry_md_path.read_text(encoding="utf-8") if entry_md_path.is_file() else ""
     readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
 
+    entry_triggers_tokens = extract_backtick_tokens(extract_section(entry_text, "非谈判红线与触发器"))
+    entry_principles_tokens = extract_backtick_tokens(extract_section(entry_text, "原则索引"))
+    readme_playbooks_section = extract_section(readme_text, "操作流程")
+    readme_playbooks_tokens = extract_backtick_tokens(readme_playbooks_section)
+    readme_math_principles_tokens = extract_backtick_tokens(extract_section(readme_text, "数学原则"))
+    readme_not_shipped_section = extract_section(readme_text, "不随本仓分发") or extract_section(
+        readme_text, "Not shipped here"
+    )
+    readme_not_shipped_tokens = extract_backtick_tokens(readme_not_shipped_section)
+
     for pb in PLAYBOOKS:
         if f"playbooks/{pb}.md" not in entry_text:
             errors.append(f"math-mode/SKILL.md missing route link to playbooks/{pb}.md")
-        if not has_exact_token(readme_text, pb) and f"playbooks/{pb}.md" not in readme_text:
+        if pb not in readme_playbooks_tokens and f"playbooks/{pb}.md" not in readme_playbooks_section:
             errors.append(f"README.md missing mention of playbook {pb}")
 
     for principle in PRINCIPLE_SKILLS:
-        if not has_exact_token(entry_text, principle):
+        if principle not in entry_principles_tokens:
             errors.append(f"math-mode/SKILL.md missing math principle: {principle}")
-        if not has_exact_token(readme_text, principle):
+        if principle not in readme_math_principles_tokens:
             errors.append(f"README.md missing math principle: {principle}")
 
     for ext_skill in NOT_SHIPPED_PSTACK_SKILLS:
-        if not has_exact_token(entry_text, ext_skill):
+        if ext_skill not in entry_triggers_tokens:
             errors.append(f"math-mode/SKILL.md missing Not-shipped-here pstack skill hook: {ext_skill}")
-        if not has_exact_token(readme_text, ext_skill):
+        if ext_skill not in readme_not_shipped_tokens:
             errors.append(f"README.md missing Not-shipped-here pstack skill: {ext_skill}")
 
     for ext_principle in NOT_SHIPPED_PSTACK_PRINCIPLES:
-        if not has_exact_token(entry_text, ext_principle):
+        if ext_principle not in entry_principles_tokens:
             errors.append(
                 f"math-mode/SKILL.md missing Not-shipped-here pstack principle: {ext_principle}"
             )
-        if not has_exact_token(readme_text, ext_principle):
+        if ext_principle not in readme_not_shipped_tokens:
             errors.append(f"README.md missing Not-shipped-here pstack principle: {ext_principle}")
 
-    if "Not shipped here" not in readme_text and "不随本仓分发" not in readme_text:
+    if not readme_not_shipped_section:
         errors.append("README.md missing 'Not shipped here' / '不随本仓分发' section")
 
     # 6. Link checks for root & docs & agents
@@ -474,7 +541,7 @@ def run_isolated_install_test(root: Path) -> list[str]:
         except ValueError:
             pass
 
-        # Safety guard 3: refuse --remove-legacy overlapping a planned symlink target
+        # Safety guard 3: refuse --remove-legacy overlapping a planned symlink target (direct & via symlink alias)
         try:
             install_symlinks.install_to_targets(
                 source_root=root,
@@ -485,6 +552,23 @@ def run_isolated_install_test(root: Path) -> list[str]:
             errors.append("install_symlinks failed to block overlapping --remove-legacy target")
         except ValueError:
             pass
+
+        alias_dir = tmp_path / "target-b-alias"
+        os.symlink(target_b, alias_dir)
+        canonical_skill_md = root / "skills/math-mode/SKILL.md"
+        original_canonical_text = canonical_skill_md.read_text(encoding="utf-8")
+        try:
+            install_symlinks.install_to_targets(
+                source_root=root,
+                targets=[target_b],
+                backup_root=backup_dir,
+                remove_legacy=[alias_dir / "math-mode/SKILL.md"],
+            )
+            errors.append("install_symlinks failed to block alias-symlink --remove-legacy overlap")
+        except ValueError:
+            pass
+        if not canonical_skill_md.is_file() or canonical_skill_md.read_text(encoding="utf-8") != original_canonical_text:
+            errors.append("Canonical source SKILL.md was mutated during alias overlap guard test")
 
         # Normal install + chained relative symlink rewrite
         install_symlinks.install_to_targets(
@@ -610,14 +694,39 @@ def run_negative_calibration(root: Path) -> list[str]:
         ),
     )
     expect_failure(
+        "invalid-frontmatter-quoted-garbage",
+        "Invalid YAML frontmatter",
+        lambda r: (r / "skills/refute/SKILL.md").write_text(
+            '---\nname: refute\ndescription: "A" "B"\n---\n# Refute\n',
+            encoding="utf-8",
+        ),
+    )
+    expect_failure(
+        "invalid-frontmatter-string-boolean",
+        "Invalid YAML frontmatter",
+        lambda r: (r / "skills/principle-statement-fidelity/SKILL.md").write_text(
+            '---\nname: principle-statement-fidelity\ndescription: test\ndisable-model-invocation: "true"\n---\n# Test\n',
+            encoding="utf-8",
+        ),
+    )
+    expect_failure(
         "missing-exact-pstack-hook",
         "missing Not-shipped-here pstack skill hook: ketchup",
         lambda r: (r / "skills/math-mode/SKILL.md").write_text(
-            re.sub(
-                r"(?<![A-Za-z0-9_-])ketchup(?![A-Za-z0-9_-])",
-                "summary-brief",
-                (r / "skills/math-mode/SKILL.md").read_text(encoding="utf-8"),
-            ),
+            (r / "skills/math-mode/SKILL.md")
+            .read_text(encoding="utf-8")
+            .replace("`ketchup`", "`summary-brief`"),
+            encoding="utf-8",
+        ),
+    )
+    expect_failure(
+        "prose-only-pstack-hook",
+        "missing Not-shipped-here pstack skill hook: why",
+        lambda r: (r / "skills/math-mode/SKILL.md").write_text(
+            (r / "skills/math-mode/SKILL.md")
+            .read_text(encoding="utf-8")
+            .replace("`why`", "`trace-origin`")
+            + "\nExplain why the theorem holds.\n",
             encoding="utf-8",
         ),
     )
@@ -675,7 +784,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     self_test_msg = (
-        "isolated install & 9 negative calibrations passed"
+        "isolated install & 12 negative calibrations passed"
         if ran_self_tests
         else "self-tests skipped"
     )
