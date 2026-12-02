@@ -17,7 +17,7 @@
 
 ### 阶段 1：Lead 撒网（多路独立并行探索）
 
-3. Lead Agent 依据当前蓝图瓶颈，调用 `swarm` 或 `arena` 并行派出 `N` 条（通常 2 至 4 条）**机制真正不同**的独立路线（遵循 `~/.agents/math-models.md` 的 `explore swarm` 路由）；若未安装全局 `pstack` 或当前环境无并发子代理能力，则降级为按相同隔离输入与 Dead-End Ledger 顺序逐路探索，并如实报告未启用并行。
+3. Lead Agent 依据当前蓝图瓶颈，先从当前宿主对应的数学模型配置（Cursor `~/.cursor/rules/math-models.mdc`、Claude Code `~/.claude/rules/math-models.md`，其余 `~/.agents/math-models.md`）解析并按 `~/.agents/model-availability.md` 校验 `explore swarm` 席位；调用 `swarm` 或 `arena` 并行派出 `N` 条（通常 2 至 4 条）**机制真正不同**的独立路线时，必须把已解析、已验证的数学席位与 effort 作为显式参数传入并覆盖 `pstack` 默认槽位。若所用 `swarm` / `arena` 无法接受显式模型覆盖，或未安装全局 `pstack`，则由 Lead 直接按已解析的数学席位派发隔离 worker（无并发能力时串行降级并如实报告）。
 4. 每条 worker 的 kickoff 首行必须为 `Read <path>/worker.md before anything else.`，明确各自独立写入路径（禁止写冲突），并注入当前最新的 Dead-End Ledger 摘要，要求不得重复已知死胡同。原则：`principle-guard-the-context-window`、`principle-exhaust-the-design-space`。
 
 ### 阶段 2：单路 4 步微循环（每条 Branch 独立执行）

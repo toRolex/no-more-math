@@ -11,7 +11,7 @@
 ## 步骤
 
 1. **固定原件版本与审查范围。** 锁定具体提交哈希/文件版本、精确主张与承担结论的推导位置。只审当前版本的一手原件；若收到的是损坏摘录、聊天转述或代理重建稿，先取回原件再审，绝不拿重建稿替原稿过审。原则：`principle-primary-source-only`。
-2. **第一硬门：跨家族对抗证伪审稿（`refute`）。** 调用 `refute`，从 `~/.agents/math-models.md` 的 `refute reviewers` 槽位选取**与主证作者不同模型家族**的合规模型（严格遵守 `~/.agents/model-availability.md`）。要求审稿者专攻反例与精确逻辑断点，过滤空泛挑刺，并把每条异议明确归类为：
+2. **第一硬门：跨家族对抗证伪审稿（`refute`）。** 调用 `refute`，从当前宿主对应的数学模型配置（Cursor `~/.cursor/rules/math-models.mdc`、Claude Code `~/.claude/rules/math-models.md`，其余 `~/.agents/math-models.md`）中的 `refute reviewers` 槽位选取**与主证作者不同模型家族**的合规模型（严格遵守 `~/.agents/model-availability.md`）。要求审稿者专攻反例与精确逻辑断点，过滤空泛挑刺，并把每条异议明确归类为：
    - **证伪**（附具体反例或矛盾推导）；
    - **论证未闭合**（指出缺失前提、未证跳步或边界漏项）；
    - **缺失原件/输入**（尚无法判定）。

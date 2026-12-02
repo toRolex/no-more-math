@@ -135,6 +135,25 @@ CODE_FENCE_RE = re.compile(r"```.*?```", re.S)
 ROLE_ASSIGNMENT_RE = re.compile(r"^\s*[A-Za-z0-9_,/\- ]+\s*:\s*.+$")
 
 
+def _validate_yaml_scalar(key: str, raw_val: str, lineno: int) -> tuple[str | None, str | None]:
+    """Validate a flat YAML scalar value (quoted string or safe plain scalar)."""
+    val_clean = raw_val.strip()
+    if not val_clean:
+        return "", None
+    if val_clean[0] in ('"', "'"):
+        quote = val_clean[0]
+        if len(val_clean) < 2 or not val_clean.endswith(quote):
+            return None, f"unclosed quote in frontmatter key {key!r} at line {lineno}"
+        return val_clean[1:-1], None
+    if val_clean[0] in "[{}>|&*!%@`":
+        return None, f"unsupported YAML indicator in plain scalar for {key!r} at line {lineno}"
+    if ": " in val_clean or val_clean.endswith(":"):
+        return None, f"unquoted colon in YAML plain scalar for {key!r} at line {lineno}: {val_clean!r}"
+    if " #" in val_clean:
+        return None, f"unquoted inline comment marker in {key!r} at line {lineno}"
+    return val_clean, None
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, str | None]:
     """Parse and strictly validate flat YAML frontmatter from a SKILL.md document."""
     match = FRONTMATTER_RE.match(text)
@@ -150,13 +169,19 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, str | None]:
         if not key_match:
             return None, f"malformed YAML frontmatter entry at line {lineno}: {raw_line!r}"
         key, val = raw_line.split(":", 1)
-        val_clean = val.strip()
-        if (val_clean.startswith('"') and not val_clean.endswith('"')) or (
-            val_clean.startswith("'") and not val_clean.endswith("'")
-        ):
-            return None, f"unclosed quote in frontmatter key {key.strip()!r} at line {lineno}"
-        fields[key.strip()] = val_clean.strip('"').strip("'")
+        key_clean = key.strip()
+        parsed_val, val_err = _validate_yaml_scalar(key_clean, val, lineno)
+        if val_err or parsed_val is None:
+            return None, val_err
+        if key_clean == "disable-model-invocation" and parsed_val not in ("true", "false"):
+            return None, f"disable-model-invocation must be boolean true/false at line {lineno}"
+        fields[key_clean] = parsed_val
     return fields, None
+
+
+def has_exact_token(text: str, token: str) -> bool:
+    """Return True only when token appears as a standalone identifier (not a substring like ketchup in ketchup-video)."""
+    return bool(re.search(rf"(?<![A-Za-z0-9_-]){re.escape(token)}(?![A-Za-z0-9_-])", text))
 
 
 def strip_code_fences(text: str) -> str:
@@ -312,27 +337,27 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
     for pb in PLAYBOOKS:
         if f"playbooks/{pb}.md" not in entry_text:
             errors.append(f"math-mode/SKILL.md missing route link to playbooks/{pb}.md")
-        if f"`{pb}`" not in readme_text and f"playbooks/{pb}.md" not in readme_text:
+        if not has_exact_token(readme_text, pb) and f"playbooks/{pb}.md" not in readme_text:
             errors.append(f"README.md missing mention of playbook {pb}")
 
     for principle in PRINCIPLE_SKILLS:
-        if principle not in entry_text:
+        if not has_exact_token(entry_text, principle):
             errors.append(f"math-mode/SKILL.md missing math principle: {principle}")
-        if principle not in readme_text:
+        if not has_exact_token(readme_text, principle):
             errors.append(f"README.md missing math principle: {principle}")
 
     for ext_skill in NOT_SHIPPED_PSTACK_SKILLS:
-        if ext_skill not in entry_text:
+        if not has_exact_token(entry_text, ext_skill):
             errors.append(f"math-mode/SKILL.md missing Not-shipped-here pstack skill hook: {ext_skill}")
-        if ext_skill not in readme_text:
+        if not has_exact_token(readme_text, ext_skill):
             errors.append(f"README.md missing Not-shipped-here pstack skill: {ext_skill}")
 
     for ext_principle in NOT_SHIPPED_PSTACK_PRINCIPLES:
-        if ext_principle not in entry_text:
+        if not has_exact_token(entry_text, ext_principle):
             errors.append(
                 f"math-mode/SKILL.md missing Not-shipped-here pstack principle: {ext_principle}"
             )
-        if ext_principle not in readme_text:
+        if not has_exact_token(readme_text, ext_principle):
             errors.append(f"README.md missing Not-shipped-here pstack principle: {ext_principle}")
 
     if "Not shipped here" not in readme_text and "不随本仓分发" not in readme_text:
@@ -446,6 +471,18 @@ def run_isolated_install_test(root: Path) -> list[str]:
                 source_root=root, targets=[root / "skills"], backup_root=backup_dir
             )
             errors.append("install_symlinks failed to block target inside source skills/")
+        except ValueError:
+            pass
+
+        # Safety guard 3: refuse --remove-legacy overlapping a planned symlink target
+        try:
+            install_symlinks.install_to_targets(
+                source_root=root,
+                targets=[target_b],
+                backup_root=backup_dir,
+                remove_legacy=[target_b / "math-mode"],
+            )
+            errors.append("install_symlinks failed to block overlapping --remove-legacy target")
         except ValueError:
             pass
 
@@ -564,6 +601,26 @@ def run_negative_calibration(root: Path) -> list[str]:
         lambda _r: None,
         use_fleet=True,
     )
+    expect_failure(
+        "invalid-frontmatter-scalar",
+        "Invalid YAML frontmatter",
+        lambda r: (r / "skills/refute/SKILL.md").write_text(
+            "---\nname: refute\ndescription: Math: Proof\n---\n# Refute\n",
+            encoding="utf-8",
+        ),
+    )
+    expect_failure(
+        "missing-exact-pstack-hook",
+        "missing Not-shipped-here pstack skill hook: ketchup",
+        lambda r: (r / "skills/math-mode/SKILL.md").write_text(
+            re.sub(
+                r"(?<![A-Za-z0-9_-])ketchup(?![A-Za-z0-9_-])",
+                "summary-brief",
+                (r / "skills/math-mode/SKILL.md").read_text(encoding="utf-8"),
+            ),
+            encoding="utf-8",
+        ),
+    )
     return errors
 
 
@@ -618,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     self_test_msg = (
-        "isolated install & 7 negative calibrations passed"
+        "isolated install & 9 negative calibrations passed"
         if ran_self_tests
         else "self-tests skipped"
     )

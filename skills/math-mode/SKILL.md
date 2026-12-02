@@ -115,8 +115,12 @@ disable-model-invocation: true
 
 **数学工种模型路由与合规：**
 
-- 任务启动前先读取 `~/.agents/math-models.md`（由 `setup-math-mode` 维护）与 `~/.agents/model-availability.md`。
-- `~/.agents/math-models.md` 按七类数学工种分行路由，键名与 `setup-math-mode` 严格一致：`proof, blueprint, formalize`（证明创意、蓝图与 Lean 形式化）、`simulation, code`（数值仿真与反例脚本）、`refute reviewers`（跨家族对抗审稿面板）、`statement auditor`（定理陈述盲审）、`literature`（跨语种文献挖掘）、`explore swarm`（多路并行探索）、`judgment, prose`（综合判断与学术写作）。未单独配置的行沿用当前运行环境合规默认模型。
+- 任务启动前先读取 `~/.agents/model-availability.md`，再按当前宿主解析由 `setup-math-mode` 维护的数学模型配置文件（与写入方共用同一解析规则）：
+  - Cursor：`~/.cursor/rules/math-models.mdc`
+  - Claude Code：`~/.claude/rules/math-models.md`
+  - Codex、Pi、OpenCode、Antigravity 及其他宿主：`~/.agents/math-models.md`
+  - 若当前宿主专属文件不存在，回退检查 `~/.agents/math-models.md`。
+- 该配置文件按七类数学工种分行路由，键名与 `setup-math-mode` 严格一致：`proof, blueprint, formalize`（证明创意、蓝图与 Lean 形式化）、`simulation, code`（数值仿真与反例脚本）、`refute reviewers`（跨家族对抗审稿面板）、`statement auditor`（定理陈述盲审）、`literature`（跨语种文献挖掘）、`explore swarm`（多路并行探索）、`judgment, prose`（综合判断与学术写作）。未单独配置的行沿用当前运行环境合规默认模型。
 - **硬合规红线：** `~/.agents/model-availability.md` 中的禁用名单与推理强度上限拥有绝对最高优先级。被本机禁用的系列（Grok、Kimi、DeepSeek、GLM）严禁作为任何工种的默认或回退模型，且任何调用不得超出对应接口的推理强度上限。`refute reviewers` 审稿必须强制选用与主证作者不同的可用模型家族；若可用家族不足，如实报告限制而非凑数。
 
 ## 跨运行环境适配
@@ -125,7 +129,7 @@ disable-model-invocation: true
 
 - **子代理工具：** Claude Code 用 `Agent`，OpenCode 用 `task`，Codex 用 `spawn_agent`，Antigravity 用 `invoke_subagent`。忽略不支持的参数；若当前环境无独立子代理上下文隔离能力（如未装扩展的 Pi），普通委派可串行降级执行，但定理陈述盲审必须显式标注为「未隔离自查，未达最终盲审门槛」，不得冒充隔离盲审通过。
 - **代理提示词降级：** 未注册具名 `math-agent` / `statement-auditor` 时，直接读取并传入 [`references/math-agent.md`](references/math-agent.md) 与 [`references/statement-auditor.md`](references/statement-auditor.md)。
-- **配置与技能路径：** 数学模型配置统一读取 `~/.agents/math-models.md`，本机合规策略读取 `~/.agents/model-availability.md`。技能目录随环境位于 `.agents/skills/`、`.claude/skills/`、`.codex/skills/` 或 `.pi/skills/`。
+- **配置与技能路径：** 本机合规策略读取 `~/.agents/model-availability.md`；数学模型配置按上述宿主路径解析（Cursor 用 `~/.cursor/rules/math-models.mdc`，Claude Code 用 `~/.claude/rules/math-models.md`，其余用 `~/.agents/math-models.md`，并按需回退到 `~/.agents/math-models.md`）。技能目录随环境位于 `.agents/skills/`、`.claude/skills/`、`.codex/skills/` 或 `.pi/skills/`。
 - **Python 与 Lean 工具链：** Python 数值、符号与重放脚本一律通过 `uv run` 执行；Lean 4 项目统一在项目根执行 `lake build` 与公理检查。
 - **提问与长程调度：** 有结构化提问工具时使用该工具，否则在对话中给编号选项；无原生 `/loop` 的环境使用运行环境自带定时器或分步检查点推进，不使用裸 `sleep` 空转。
 

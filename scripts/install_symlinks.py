@@ -120,12 +120,28 @@ def install_to_targets(
     if not skills:
         raise RuntimeError(f"No skills found under {source_skills_dir}")
 
+    planned_targets: set[Path] = set()
     for target_dir in targets:
         resolved_target = target_dir.resolve()
         if resolved_target == source_skills_dir or source_skills_dir in resolved_target.parents:
             raise ValueError(
                 f"Refusing to install symlinks inside canonical source skills directory: {target_dir}"
             )
+        abs_target = Path(os.path.abspath(str(target_dir)))
+        for skill_src in skills:
+            planned_targets.add(abs_target / skill_src.name)
+
+    for legacy in remove_legacy or []:
+        abs_legacy = Path(os.path.abspath(str(legacy)))
+        for planned in planned_targets:
+            if (
+                abs_legacy == planned
+                or abs_legacy in planned.parents
+                or planned in abs_legacy.parents
+            ):
+                raise ValueError(
+                    f"Refusing overlapping --remove-legacy path '{legacy}' with planned symlink '{planned}'"
+                )
 
     report: dict[str, list[str]] = {"linked": [], "backed_up": [], "removed_legacy": []}
 
