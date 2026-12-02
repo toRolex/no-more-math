@@ -1,25 +1,11 @@
-# 学术级成果打包与交付（Package Result）
+### Package Result
 
-把通过核验的数学成果整理为严格分级、可独立复现、可解释、可追溯、可传授的学术级交付物，杜绝黑盒堆砌与越级宣称。
+**Package verified mathematical results into a Claim-Tiered, reproducible, teachable deliverable without overclaiming.**
 
-## 适用场景
+1. Stamp every theorem, lemma, counterexample, and bound with its exact 6-tier Claim Tier backed by primary evidence paths; mark unverified external computations `External, unverified locally`; report correctness and literature novelty separately (`novelty: UNKNOWN` unless [literature-hunt.md](literature-hunt.md) audited it) (`principle-tier-the-claim`, `principle-scope-matched-evidence`).
+2. Organize the proof along the final Blueprint DAG: lead with core intuition and dependency structure, follow with unified notation and traceable steps, and list remaining conditions and uncovered domains (`principle-teachable-proof`, `principle-explicit-obligations`).
+3. Assemble a verified replay manifest: exact file paths, Git commit SHA, Python/`uv` and Lean/Mathlib versions, and single-command replay invocations (`verify-*`, `lake build`, `#print axioms`, dual-calibration outputs) confirmed working in this session (`principle-kernel-over-prose`).
+4. Attach a concise Dead-End Ledger summary and decision-log pointers so readers see why dead routes fail.
+5. Polish prose with `unslop` and `technical-writing` (optionally `bro`), keeping statements concise, objective, and free of em dashes.
 
-- 证明、反例、紧致界值或 Lean 4 形式化已完成相应验证门，准备面向研究者归档、写入论文稿件或汇报结题。
-- 需要把零散的探索记录、验证脚本、审稿意见与最终结论收束成干净的一手交付包。
-
-## 步骤
-
-1. **逐条核定 6 档 Claim Tier 与正确性/新颖性边界。** 为交付物中的每一条主定理、引理、反例或界值标明精确证据等级（`猜想` -> `数值` -> `候选` -> `已审` -> `证书` -> `Lean 内核`）：
-   - 每条等级必须有对应的实际验收产物路径支撑，不得凭口头把握升档；
-   - 无本地可重放工件的外部大规模计算结果，必须显式标注「引用外部结果，未重放」；
-   - 严格区分「数学正确性已验」与「文献新颖性已核」，未做充分 [literature-hunt.md](literature-hunt.md) 时不宣称首创。
-   原则：`principle-tier-the-claim`、`principle-scope-matched-evidence`。
-2. **整理「可解释、可追溯、可传授」的证明链。** 按最终引理 DAG 编排正文：先给高屋建瓴的证明直觉与依赖总图，再给出记号统一、每步有明确依据的完整推导链，确保同行研究者可独立复核并讲授给他人；显式列出任何剩余条件、适用边界与仍未覆盖范围。原则：`principle-teachable-proof`、`principle-explicit-obligations`。
-3. **打包一键复现清单。** 汇总所有支撑证据的精确文件路径、Git 提交哈希（若适用）、工具链版本（Python/`uv`、Lean/Mathlib）及一键复现命令（计算证书重放、`lake build`、`#print axioms` 与正/负例校准输出）。验证每条命令在当前状态确实可运行，绝不交付未经跑通的命令。原则：`principle-kernel-over-prose`。
-4. **附带精简的负信号与决策溯源。** 附上 Dead-End Ledger 摘要（哪些看似合理的替代思路为何走不通）以及关键决策轨迹指针，帮助读者与后续研究者少走弯路。
-5. **去 AI 腔与学术写作抛光。** 调用 `unslop` 与 `technical-writing`（必要时辅以 `bro` 协作通读），剔除空洞修辞、套话和长破折号，确保标题、摘要、定理陈述与证明正文全部简洁、精确、客观。
-
-## 验收出口
-
-- 交付包包含六项完整要素：（1）锁定后的精确题面与全部假设；（2）逐条标定 6 档 Claim Tier 的结论总表（正确性与新颖性分开陈述）；（3）可解释、可追溯、可传授的完整证明或反例链；（4）已亲手跑通的复现命令与验证门证据路径；（5）明确的未覆盖范围与外部未重放标注（如有）；（6）Dead-End Ledger 与关键决策指针。
-- 若涉及关闭原题，先核对目标子仓 `AGENTS.md` 与题面入口，确认所有前提、量词与验收门完全达标。
+**Reply:** pinned statement, Claim Tier summary table (correctness vs novelty), teachable proof/counterexample chain, verified replay manifest, uncovered scope and external notices, and Dead-End Ledger pointers.

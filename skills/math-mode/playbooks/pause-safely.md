@@ -1,27 +1,16 @@
-# 安全停机与冷启动检查点（Pause Safely）
+### Pause Safely
 
-显式收到暂停指示、触发预算上限或遇到必须由研究者拍板的边界时，停在安全原子边界并留下任何冷启动代理都能直接接手的完整状态。
+**Stop at a clean atomic boundary on pause requests, budget limits, or human gates, leaving a cold-start checkpoint. Skip if the user ordered an uninterrupted run.**
 
-## 适用场景
+1. Finish the current atomic check or revert half-finished edits cleanly; launch no new branches and cancel idle child agents so no background writes race the workspace.
+2. Take zero irreversible actions: no unrequested PRs, no force-pushes, no deletion of data or drafts, no edits to problem statements.
+3. Persist state to disk (project notes or `/tmp/<slug>-math-resume.md`, referencing existing `show-me-your-work` paths instead of duplicating them):
+   - pinned verbatim statement version and target Claim Tier;
+   - per-lemma/branch Claim Tiers (verified vs unverified separated);
+   - exact **first unproved step** (lemma ID, equation, or `file:line`);
+   - Dead-End Ledger additions;
+   - exact replay commands (`uv run` / `lake build`), inputs, and exit codes;
+   - working-tree cleanliness, uncommitted paths, and first concrete action for [resume.md](resume.md).
+4. If stopped at a human gate, state in one sentence what decision is missing and which route each option triggers.
 
-- 研究者明确要求先停下来、保存进度或准备切换任务。
-- 长程研究到达时间/算力预算上限、上下文即将压缩，或碰到不可逆操作/阶段门必须等研究者确认。
-- 注意：仅在需要暂停时触发；若研究者明确指令「不要停」「过夜跑完」，不得主动触发本流程。
-
-## 步骤
-
-1. **停在原子边界并收拢在途工作。** 完成当前正在执行的最小原子检查或干净撤回半成品；不再启动新探索分支，取消仍在空跑的嵌套子代理，避免后台残留写入污染工作区。
-2. **严禁为停机做任何不可逆动作。** 不擅自发 PR、不强制推送、不删除未整理的实验数据或草稿，也不修改原题面。
-3. **落盘关键数学状态，避免信息留在会话内存里。** 将当前进度整理写入研究笔记或约定的检查点文件（如工作区笔记路径或 `/tmp/<slug>-math-resume.md`），若已有 `show-me-your-work` TSV 轨迹则直接指向其路径而非重复抄写。检查点必须包含：
-   - 精确锁定的原题面版本与目标 Claim Tier；
-   - 当前各引理/分支的最新 Claim Tier（已验证与未验证严格分开）；
-   - **第一处未证步骤**（精确到引理编号、公式或代码行号）；
-   - **Dead-End Ledger 增量**（本轮淘汰了哪些思路及具体反例/障碍）；
-   - **精确复现命令**（可直接运行的 `uv run` 或 `lake build` 命令、输入路径与当前退出状态）；
-   - 未提交改动清单、工作区是否干净，以及下次恢复的第一步可执行动作。
-4. **明确标注阻塞点（如有）。** 若因缺少研究者决策、原始文献或阶段门授权而停机，用一句话写明「具体缺什么决定」以及「不同选项分别触发哪条路线」。
-
-## 验收出口
-
-- 停机简报清晰交出：当前停在总循环的哪一位置、落盘检查点与轨迹文件路径（不贴冗长 diff）、工作区干净度、当前最高已验 Claim Tier、第一处未证步骤、Dead-End Ledger 摘要以及冷启动恢复（[resume.md](resume.md)）的第一条具体命令或动作。
-- 这是可接续的停机检查点，不是最终结题报告。
+**Reply:** where work stopped, checkpoint and log paths, working-tree status, highest verified Claim Tier, first unproved step, Dead-End Ledger delta, and first [resume.md](resume.md) command.

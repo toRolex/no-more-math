@@ -1,17 +1,13 @@
 ---
 name: principle-falsify-before-proving
-description: "投入长证明、复杂构造或形式化工程前应用。先用廉价小例、退化边界与反例搜索试错，并把证伪或淘汰的坏点子沉淀到 Dead-End Ledger。"
+description: Probe small cases, boundaries, and degenerate limits for counterexamples before investing in long proofs, logging killed ideas in Dead-End Ledger.
 disable-model-invocation: true
 ---
 
-# 反例先行与坏点子资产化
+# Falsify Before Proving
 
-在投入重度推演或编写大段 Lean 4 证明之前，先尝试击穿命题或中间引理。两分钟的廉价证伪胜过两小时沿着错误路线盲目推进。
+Try to break a conjecture or bottleneck lemma cheaply before writing a long proof or Lean formalization. Two minutes of refutation beats two hours proving a false claim.
 
-按以下顺序执行先期探测与负信号沉淀：
-
-- **先查廉价反例**：优先测试小规模实例（`n = 0, 1, 2`）、退化极限、端点边界与破对称扰动，必要时用简短脚本做枚举或符号抽检。
-- **同步检验中间引理**：不仅试探主定理，也试探关键构造与强化归纳假设，防止在错误引理上浪费证明预算。
-- **坏点子资产化**：凡被证伪的猜想、失效构造或走不通的证明路线，必须写入 Dead-End Ledger，记录精确陈述、反例或障碍见证（obstruction witness）以及触发失效的条件。
-
-绝不静默丢弃失败分支。已记录的负信号是全队共享资产，用来阻止后续线程在同一死胡同反复踩坑。
+- **Probe cheap cases first**: test minimal parameters (`n = 0, 1, 2`), degenerate limits, boundary equalities, and symmetry-breaking perturbations with short exact scripts.
+- **Test intermediate lemmas too**: probe key constructions and strengthened induction hypotheses, not only the root theorem.
+- **Assetize dead ends**: log every refuted claim, failed construction, and structural obstruction in Dead-End Ledger with the exact statement, witness, and failing parameter regime so later threads never repeat it.

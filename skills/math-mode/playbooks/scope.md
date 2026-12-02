@@ -1,25 +1,11 @@
-# 定界与消歧（Scope）
+### Scope
 
-在投入证明、计算或并行探索之前，先锁死原题的对象、量词、假设与成功判据，避免整条路线建在漂移的题面上。
+**Lock the exact statement before proving, disproving, or exploring.** Turn vague prompts into a pinned, unambiguous mathematical target.
 
-## 适用场景
+1. Read primary sources (`AGENTS.md`, problem files, original definitions) and confirm no pause or stage gate blocks work (`principle-primary-source-only`, `principle-statement-fidelity`).
+2. Separate three sentences: (a) observed facts, (b) target proposition, (c) suspected mechanism. Keep suspected mechanisms out of the hypotheses.
+3. Restate objects, domains, quantifier order, boundary inclusivity, all premises, and desired Claim Tier using `in-your-own-words` or `sharpen`; preserve existing terminology verbatim.
+4. Check for real ambiguity. If the statement is clear, route directly to [explore.md](explore.md), [blueprint.md](blueprint.md), [prove.md](prove.md), or [disprove.md](disprove.md). If two readings change truth or deliverable, ask with one concrete distinguishing pair (one typical, one boundary case) while running unblocked prep.
+5. Fix the first minimal deliverable, pass criterion, and abandon criterion when multiple obligations exist.
 
-- 题面存在多种可能解释，且不同解释会改变结论真假、构造范围或交付形态。
-- 研究者只给了粗略想法、口头问题或残缺上下文，尚不足以路由到 `prove`、`disprove` 或 `explore`。
-- 多条证明义务并存，需要先切出最先决定主结论成败的首要子问题。
-
-## 步骤
-
-1. **读取一手原件与仓库约束。** 检查目标子仓的 `AGENTS.md`、题面文件（如 `ROUTE.md`、`README.md`、`problems/`）与原始定义；确认是否存在研究暂停或阶段门限制。原则：`principle-primary-source-only`、`principle-statement-fidelity`。
-2. **拆开三类陈述。** 各自用一句话写清：（a）已观察到的事实；（b）研究者希望判定的目标命题；（c）目前猜测的机制或原因。严禁把猜测的机制偷偷塞进题设。
-3. **重述精确题面。** 用 `in-your-own-words` 或 `sharpen` 显式列出对象定义域、量词顺序、边界条件、全部前提假设及期望的 Claim Tier（如只要反例、候选证明、可重放证书还是 Lean 4 形式化）。术语已由题面定义时直接沿用原定义。
-4. **判断是否真有歧义。**
-   - 若上下文已足够明确，跳过追问，直接路由到对应的下一步 playbook（如 [explore.md](explore.md)、[blueprint.md](blueprint.md)、[prove.md](prove.md) 或 [disprove.md](disprove.md)）。
-   - 若两种解释确实会改变命题或交付，构造**一个**能区分二者的具体对象（一个普通例和一个边界/例外例）向研究者提问；同步推进不依赖该分歧的授权准备工作。
-5. **锁定首轮最小交付与成功判据。** 多条义务并存时，选最先影响主结论的一项作为首轮入口；明确「做到什么算本轮完成」以及「观察到什么就放弃该方向」。
-
-## 验收出口
-
-- 输出锁定后的题面卡片：对象与记号、量词与假设清单、目标 Claim Tier、以及明确排除在外的变体。
-- 若存在待拍板歧义，研究者能一眼看出具体缺哪个决定、不同选项如何改变下一步；在补齐之前不自选更弱命题替代原题。
-- 收到澄清后立即重新匹配到对应执行 playbook，不在定界阶段空转。
+**Reply:** pinned statement card (objects, quantifiers, hypotheses, target Claim Tier, excluded variants), any blocking decision needed, and the next playbook.

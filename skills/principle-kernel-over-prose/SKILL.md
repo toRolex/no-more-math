@@ -1,16 +1,14 @@
 ---
 name: principle-kernel-over-prose
-description: "涉及大计算、符号化简、不等式放缩、组合枚举或形式化交付时应用。能机检的放 Lean 4 内核或精确/区间算术，严格区分 decide 与 native_decide 的信任边界。"
+description: Prefer Lean 4 kernel checks and exact or interval arithmetic over prose confidence, distinguishing decide from native_decide.
 disable-model-invocation: true
 ---
 
-# 内核与精确算术高于自然语言自信
+# Kernel Over Prose
 
-凡是可机械核验的计算、化简、分情形枚举或类型推导，都交给 Lean 4 内核、精确有理/整数算术或严格区间算术。自然语言里的“显然”“常规计算可得”不构成任何证明效力。
+Offload mechanical algebra, case splits, bounds, and type checking to the Lean 4 kernel, exact rational/integer arithmetic, or rigorous interval arithmetic. Confident prose never substitutes for machine verification.
 
-严格守住计算与形式化的信任边界：
-
-- **精确高于浮点**：不等式与代数恒等式优先用精确算术或带误差上界的区间算术核验，绝不拿浮点近似巧合冒充严格成立。
-- **区分 `decide` 与 `native_decide`**：在 Lean 4 中，`decide` 由内核直接检查证明项，`native_decide` 则依赖编译器与运行时求值器，信任基更大，两者不可混为一谈。
-- **显式暴露额外信任假设**：凡使用 `native_decide`、自定义 `axiom`、外部 CAS 输出或未重放脚本，必须显式标为额外信任前提，不得宣称为纯内核证明。
-- **拒绝语气补洞**：任何未经过实际计算的跳步都要老实标出缺失义务，绝不用自信措辞掩盖未核细节。
+- **Exact over float**: verify algebraic identities and tight inequalities with exact or rigorous interval arithmetic rather than floating-point proximity.
+- **Separate `decide` from `native_decide`**: `decide` reduces inside the Lean kernel; `native_decide` trusts the compiler and runtime evaluator (`Lean.ofReduceBool`).
+- **Disclose trust expansions**: label any `native_decide`, custom `axiom`, external CAS output, or unverified script as an explicit extra trust assumption outside pure kernel proofs.
+- **Keep gaps visible**: mark uncomputed steps as open obligations instead of smoothing over them in prose.

@@ -1,77 +1,38 @@
 ---
 name: refute
-description: "跨模型家族对抗证伪审稿：启动来自不同模型家族的独立审稿代理，仅审原件，滤除空泛文风挑刺，只保留附带反例或精确逻辑断点的实质异议，并严格区分「证伪」与「论证未闭合」。用于 /refute 或对候选证明/反例做硬核对抗审查。"
+description: Run cross-family adversarial review on pinned mathematical proofs or counterexamples, keeping only verified counterexamples or exact logical breakpoints.
 disable-model-invocation: true
 ---
 
 # Refute
 
-对候选证明、反例构造或数学稿件执行跨模型家族对抗证伪审稿。目标是尽一切合法手段击穿论证或找出未闭合缺口；只报告经核实的实质异议，**不直接改稿或代修证明**。
+Adversaries from distinct model families try to break a candidate proof, counterexample, or manuscript from pinned primary sources. Report verified substantive objections only; edit no proofs. Grounds: `principle-primary-source-only`, `principle-explicit-obligations`, `principle-statement-fidelity`, `principle-tier-the-claim`.
 
-遵循原则：`principle-primary-source-only`、`principle-explicit-obligations`、`principle-statement-fidelity`、`principle-tier-the-claim`。
+## Frame
 
-## 不可违背的四条铁律
+Pin the verbatim target claim (hypotheses, quantifiers, expected Claim Tier), exact primary file paths (`.tex`/`.md`, blueprint, scripts, witnesses, `.lean`), and declared scope restrictions. Stop and request primaries if any source is missing.
 
-1. **只审原件**：所有审稿代理必须直接读取完整证明原稿、完整脚本或完整 Lean 文件与原题面；严禁仅凭摘要、大纲或转述材料给出审稿意见。
-2. **实质异议门槛**：每一条保留的异议，必须携带以下二者之一：
-   - 满足全部前提的**具体反例**（击穿主结论或某关键中间引理）；或
-   - 精确到文件/章节/公式编号/行号的**逻辑断点、隐藏假设、量词/边界错位或缺失证明义务**。
-   凡属文风建议、记号审美、排版挑刺或缺乏具体断点的「可能不够严谨」泛评，一律丢弃。
-3. **严格区分「证伪」与「论证未闭合」**：
-   - **证伪（Disproved）**：存在经独立核实的反例证明某陈述为假（并明确区分击穿的是「主命题」还是仅击穿了证明中的「某中间引理」）。
-   - **论证未闭合（Unclosed Argument）**：证明存在逻辑缺口、未核实前提或跳过步骤，但尚无反例推翻主命题本身。
-   严禁将论证漏洞混写成「命题已证伪」，也严禁将真反例淡化为「细节笔误」。
-4. **跨模型家族强制约束**：审稿席位必须来自至少 **2 个不同模型家族**，规避同家族模型共享盲区。
+## Fan out
 
-## 执行步骤
+1. Read `~/.agents/model-availability.md` and resolve `refute reviewers` per `math-mode` Harness.
+2. Enforce compliance and diversity: every selected slug must be permitted, and the panel must span **at least two distinct model families** (distinct from the proof author's family when known). If unavailable or single-family, report the blocker and point to `/setup-math-mode` rather than silently degrading to single-family review.
+3. Spawn one isolated read-only subagent per seat (invisible to each other, first line `Read <path>/worker.md before anything else.` when inside `/math-mode`) with the primary paths and this brief:
 
-### 1. 锁定审稿范围与原件清单（Frame）
+> You are an independent adversarial reviewer. Read only the pinned primaries and try to break the claim or proof. Hunt for: (1) a counterexample satisfying all hypotheses (breaking the main claim or an intermediate lemma); (2) exact `file:line` or equation-level logical breakpoints, hidden premises, quantifier swaps, missing boundary/degenerate cases, mismatched external theorem preconditions, or skipped proof obligations; (3) scope mismatches between computational evidence and claim quantifiers. For each finding give: category (`DISPROVED_MAIN` / `DISPROVED_LEMMA` / `UNCLOSED_GAP` / `SCOPE_MISMATCH`), exact location, counterexample or breakpoint derivation, and independent check. Omit style, notation preference, and vague unease. Report "no substantive objections" if none hold.
 
-明确本次对抗审稿的对象，不得模糊：
+## Verify
 
-- 原题面 / 精确主张（含所有假设、量词与预期证据档位）。
-- 完整原件路径列表（论文 `.tex`/`.md`、引理蓝图、计算脚本、数据见证或 `.lean` 文件）。
-- 任何已声明的外部依赖或限制边界（例如「仅声称对 $n \ge 4$ 成立」）。
+Verify every seat's findings directly before accepting them:
+- **Counterexamples**: verify all original hypotheses hold and recompute the violated conclusion in exact arithmetic or step-by-step algebra; drop out-of-scope false counterexamples.
+- **Breakpoints**: inspect the cited `file:line` and surrounding context; drop objections already settled by earlier lemmas or definitions, plus all style/prose nits.
+- Merge duplicate root causes across seats and log dropped counts with reasons per seat.
 
-若原件不完整或缺少目标命题原文，先停止并要求补齐原件。
+## Verdict
 
-### 2. 解析跨家族审稿席位并并行派发（Fan Out）
+- `DISPROVED`: at least one verified counterexample survives (explicitly state whether `DISPROVED_MAIN` or only `DISPROVED_LEMMA`).
+- `UNCLOSED`: no counterexample refutes the main claim, but at least one verified gap, hidden premise, or scope mismatch survives.
+- `PASSED_ADVERSARIAL_REVIEW`: zero substantive objections survive (Claim Tier max `Audited` once blind statement audit also passes).
 
-1. 读取 `~/.agents/model-availability.md`（若存在）与当前宿主对应的数学模型配置（Cursor `~/.cursor/rules/math-models.mdc`、Claude Code `~/.claude/rules/math-models.md`，其余 `~/.agents/math-models.md`；若当前宿主专属文件不存在则回退读取 `~/.agents/math-models.md`）中的 `refute reviewers` 行。
-2. 校验合规性与跨家族要求：
-   - 所有选定模型必须合法且未被本机禁用。
-   - 审稿席位必须至少覆盖 **2 个不同模型家族**；若配置缺失、不可用或仅剩单一家族，明确向用户报告阻塞并建议先运行 `/setup-math-mode`（或经用户确认后补足跨家族合法席位），不得悄悄退化为单模型自审却宣称通过跨家族对抗。
-3. 为每个席位启动一个**相互隔离的独立只读子代理**（彼此不可见对方草稿），分发原件清单与以下统一对抗任务书：
+If a broken or modified lemma is shared downstream, point immediately to `/lemma-blast-radius`.
 
-> 你是独立对抗审稿人。只读提供的原件，主动尝试击穿该主张或证明。优先寻找：（1）满足全部前提的反例（可针对主结论或任意中间引理）；（2）精确到路径与行号/公式编号的逻辑断点、隐藏假设、量词次序错误、边界/退化情形遗漏、外部定理适用条件不匹配，或以「显然/类似」掩盖的缺失证明义务；（3）计算证据与主张覆盖范围不匹配的问题。每条异议必须给出：定性分类（`DISPROVED_MAIN` / `DISPROVED_LEMMA` / `UNCLOSED_GAP` / `SCOPE_MISMATCH`）、原件精确位置、具体反例或精确断点推理、以及独立复核方式。严禁输出文风建议、记号偏好或无具体断点的泛评。若确实未找到实质问题，明确回答「无实质异议」。
-
-### 3. 独立核验与筛滤（Verify & Filter）
-
-收回全部审稿席位的报告后，协调者逐条复核，**不盲信任何单席位结论**：
-
-- **反例核验**：对每条附带反例的异议，独立核对是否满足原件全部假设，并用精确算术/符号脚本或逐步手算复验结论确实被击穿；不满足前提的假反例直接丢弃。
-- **断点核验**：打开原件对应行号与上下文，确认该逻辑缺口真实存在，而非审稿人漏看了前文引理或定义。
-- **合并与丢弃记录**：将不同席位发现的同源缺陷合并并标注共同发现者；记录每个席位被丢弃的异议条数及丢弃原因（例如「文风建议」「假反例：忽略了 $x>0$ 假设」「前文引理 2.3 已证」）。
-
-### 4. 裁决与联动建议
-
-综合存活异议给出明确裁决：
-
-- `DISPROVED`（已证伪）：存在经独立核实的反例。明确标注是主命题被证伪，还是仅某中间引理被证伪（后者意味着证明路线失败但主命题生死未卜）。
-- `UNCLOSED`（论证未闭合）：无反例推翻主命题，但存在至少 1 条存活的逻辑断点、隐藏假设、缺失义务或范围不匹配。
-- `PASSED_ADVERSARIAL_REVIEW`（通过本轮跨家族对抗审稿）：零实质异议存活。明示其证据档位上限为「已审」（Tier 4），如需升至「证书」或「Lean 内核」须继续过对应硬验证门。
-
-**下游联动**：若被击穿或需修正假设的对象是多个定理共享的引理、定义或证书接口，立即提示调用 `/lemma-blast-radius` 评估受污染范围，严禁在未清点影响面前盲目打补丁。
-
-## 输出格式
-
-- **审稿对象与原件清单**：目标命题、原件路径及版本/行号范围。
-- **参审席位与模型家族**：列出每个独立席位所用模型及其所属家族（证实跨家族）。
-- **最终裁决**：`DISPROVED` / `UNCLOSED` / `PASSED_ADVERSARIAL_REVIEW`，并用一句话明确区分是否证伪主命题。
-- **存活实质异议**（若无则写「无存活实质异议」）：逐条列出：
-  - 分类（`DISPROVED_MAIN` / `DISPROVED_LEMMA` / `UNCLOSED_GAP` / `SCOPE_MISMATCH`）
-  - 原件精确位置（`file:line` 或公式/引理编号）
-  - 精确断点或独立复核过的反例（附复现命令或推导）
-  - 发现席位与复核结论
-- **丢弃统计**：按席位列出丢弃条数与简要原因。
-- **建议后续动作**：如返工补齐具体义务、入账 Dead-End Ledger、或启动 `lemma-blast-radius`。
+**Reply:** pinned scope and primary paths, seats and model families, verdict (explicitly separating `Disproved` vs `Unclosed`), surviving findings with `file:line` and verification output, dropped counts with reasons per seat, and next action.

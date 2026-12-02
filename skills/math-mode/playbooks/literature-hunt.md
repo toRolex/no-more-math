@@ -1,26 +1,11 @@
-# 跨语种与冷门文献挖掘（Literature Hunt）
+### Literature Hunt
 
-在开题、受阻或准备借用外部定理时，系统检索中、俄、英及冷门历史文献，核实精确假设与等价表述，避免重证已知结果或错引条件。
+**Check prior art across languages and verify original theorem hypotheses before proving or borrowing results.**
 
-## 适用场景
+1. Extract cross-lingual search fingerprints: objects, invariants, aliases, small-case sequences (e.g. OEIS), boundary parameters, and English/Chinese/Russian (and French/German when relevant) terms.
+2. Resolve the `literature` slot per [../SKILL.md](../SKILL.md) Harness and `~/.agents/model-availability.md`. For wide coverage, fan out via `swarm` by language or subfield (each worker opens with `Read <path>/worker.md before anything else.`); pass an explicit model slug to override `swarm` defaults, omit it for `auto` / `inherit-parent`, or dispatch isolated workers directly if the runner ignores overrides.
+3. Trace every candidate hit to its primary paper, monograph theorem number, and errata status (`principle-primary-source-only`); reject secondary summaries as proof premises.
+4. Build a clause-by-clause comparison (`Problem vs Literature`: definitions, dimension/regularity, quantifier strength, boundary cases, errata); mark any missing hypothesis as requiring a bridge lemma (`principle-statement-fidelity`, `principle-explicit-obligations`).
+5. Decide impact: stop with primary citations if already solved or refuted; freeze usable lemmas for [blueprint.md](blueprint.md) or [prove.md](prove.md); if nothing matches, report searched queries/languages and keep `novelty: UNKNOWN` (`principle-tier-the-claim`).
 
-- 新课题开题，需要查清目标命题是否已有已知证明、反例、等价表述或更强版本。
-- 攻关卡在某个经典结构、特殊函数、组合不等式或历史猜想上，需要跨语种寻找冷门技巧或早期工作（如苏俄学派专著、中文/东欧旧刊、早期预印本或勘误）。
-- 准备在证明中借用文献定理，必须核对其原始版本的精确假设、定义域与边界限制。
-
-## 步骤
-
-1. **提取可跨语种检索的核心指纹。** 列出核心对象、关键不变量、等价别名、特例数值序列（如 OEIS 特征）、关键参数边界以及中/英/俄（必要时含法/德）核心术语对照表。
-2. **多通道并行挖掘。** 沿用 [../SKILL.md](../SKILL.md) 按当前宿主解析的数学模型配置（含 `~/.agents/math-models.md` 回退规则）与 `~/.agents/model-availability.md` 校验 `literature` 工种席位；范围较大时用 `swarm` 按语种或技术路线分片检索（例如：主流英文近十年进展、经典苏俄/东欧文献与专著、中文/冷门会议与勘误记录），每个 worker 首行读取 [../worker.md](../worker.md)。若配置为具体模型则显式覆盖 `swarm` 默认模型，若为 `auto` / `inherit-parent` 则省略模型参数（如调度器在省略参数时会套用其自身默认模型或不支持覆盖，改为由主代理直接派发隔离 worker）。
-3. **追索一手原文而非二手引用。** 对每条疑似命中的定理，定位其原始论文、专著章节、定理编号与勘误状态。严禁仅凭摘要、综述转述或模型记忆采信定理条件。原则：`principle-primary-source-only`。
-4. **逐项对齐题面假设与版本差异。** 制作「原题 vs 文献定理」对照表：对象定义、维度/特征/正则性假设、量词强弱、边界退化情形与已知勘误。任何缺失的假设必须显式标为「不可直接套用，需补桥接引理」。原则：`principle-statement-fidelity`、`principle-explicit-obligations`。
-5. **裁决研究影响并更新路线。**
-   - 若原题已被完全解决或有已知反例：立即停证，交出一手出处与对应定位。
-   - 若找到可借用的关键引理或等价规约：将其固化为引理接口，转入 [blueprint.md](blueprint.md) 或 [prove.md](prove.md)。
-   - 若检索未果：明确列出查过的关键词、语种与范围，标注「检索范围内未发现」，严禁把「未搜到」宣称为「文献新颖性已证实」。原则：`principle-tier-the-claim`。
-
-## 验收出口
-
-- 交付一份结构化文献核查表：命中条目的一手出处、精确假设对照、可借用程度（直接覆盖 / 需补假设 / 仅作思路参考 / 存在勘误）与明确未查覆盖面。
-- 所有计划借用的外部定理均已核对原始前提，无二手转述拼凑；无法核到原文的条目明确标「未核原件，不可作推理依据」。
-- 给出清晰的下一步路由建议（停证、规约转入 [blueprint.md](blueprint.md)、或继续 [explore.md](explore.md)）。
+**Reply:** structured hit table (primary source, hypothesis alignment, usability, errata), uncovered search scope, novelty status, and next route.

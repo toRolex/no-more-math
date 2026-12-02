@@ -1,31 +1,11 @@
-# 独立对抗审查（Audit Proof）
+### Audit Proof
 
-对固定版本的候选证明、反例构造或计算证书执行无情、可证伪的独立审查，确保只有真正经得起推翻检验的结论才能升级为 `已审` 或 `证书`。
+**Run independent, falsifiable verification against a pinned primary artifact before promoting to `Audited` or `Certificate`.**
 
-## 适用场景
+1. Pin exact commit SHA, file paths, line ranges, and target claim. Audit only primary originals; fetch originals before judging if handed excerpts or reconstructions (`principle-primary-source-only`).
+2. **Gate 1 (Adversarial falsification)**: run `refute` using `refute reviewers` resolved per [../SKILL.md](../SKILL.md) Harness and `~/.agents/model-availability.md` across at least two distinct model families (different from the proof author). Keep only counterexamples or exact logical breakpoints; classify each as `Disproved`, `Unclosed`, or `Missing primary input` (`principle-explicit-obligations`).
+3. **Gate 2 (Blind statement audit)**: spawn an isolated read-only subagent (first line `Read <path>/worker.md before anything else.`) with [../references/statement-auditor.md](../references/statement-auditor.md) in **Mode 2** via the `statement auditor` slot, passing only the allowed contract inputs (no proof narrative) (`principle-statement-fidelity`).
+4. **Gate 3 (Certificate replay)**: for computational steps, run `create-certificate-verifier` or `maintain-certificate-verifier` to rebuild from raw parameters and dual-calibrate (positive + syntactically valid, mathematically wrong negative) (`principle-falsifiable-verifier`, `principle-kernel-over-prose`). Mark external computations without local artifacts as `External, unverified locally`.
+5. **Handle findings**: treat any reviewer-written repair as a separate `Candidate`, never as a pass of the original; on confirmed errors or interface changes, run `lemma-blast-radius` for Minimal Rollback (`principle-minimal-rollback`).
 
-- 候选证明或反例已成稿，准备从 `候选` 晋级为 `已审` 或 `证书`。
-- 收到他人发来的稿件、审稿异议或疑似勘误，需要对照一手原件做独立裁决。
-- 共享引理、外部依赖或计算脚本发生变更，需要核查受影响结论是否仍然有效。
-
-## 步骤
-
-1. **固定原件版本与审查范围。** 锁定具体提交哈希/文件版本、精确主张与承担结论的推导位置。只审当前版本的一手原件；若收到的是损坏摘录、聊天转述或代理重建稿，先取回原件再审，绝不拿重建稿替原稿过审。原则：`principle-primary-source-only`。
-2. **第一硬门：跨家族对抗证伪审稿（`refute`）。** 调用 `refute`，沿用 [../SKILL.md](../SKILL.md) 按当前宿主解析的数学模型配置（含 `~/.agents/math-models.md` 回退规则）中的 `refute reviewers` 槽位选取**与主证作者不同模型家族**的合规模型（严格遵守 `~/.agents/model-availability.md`）。要求审稿者专攻反例与精确逻辑断点，过滤空泛挑刺，并把每条异议明确归类为：
-   - **证伪**（附具体反例或矛盾推导）；
-   - **论证未闭合**（指出缺失前提、未证跳步或边界漏项）；
-   - **缺失原件/输入**（尚无法判定）。
-   原则：`principle-explicit-obligations`。
-3. **第二硬门：隔离上下文定理陈述盲审（`statement-auditor`）。** 启动全新独立子代理，首行读 [../worker.md](../worker.md) 并载入 [../references/statement-auditor.md](../references/statement-auditor.md)（按 `statement auditor` 槽位路由，执行 Mode 2 最终验收盲审）。**只给它原始题面与最终定理/引理陈述，严禁传入证明过程、作者辩解或上下文叙事。** 核查假设、量词、定义域与边界是否 1:1 等价，拦截「证明全对但偷换题面」。原则：`principle-statement-fidelity`。
-4. **第三硬门：计算证书与数值步骤独立重放。**
-   - 若证明依赖有限区间验算、组合反例见证、精确有理矩阵或多项式证书：调用 `create-certificate-verifier`（首次）或 `maintain-certificate-verifier`（已有验证器），**从原始参数独立重建计算证据**，而非只比对摘要哈希。验证器必须通过正例与「格式合法但数学错误」负例的双校准。原则：`principle-falsifiable-verifier`、`principle-kernel-over-prose`。
-   - 若涉及无本地可重放工件的大规模外部计算：明确标为「引用外部结果，未重放」，不得列入本次通过项或 `证书` 档。
-5. **处理审查发现与下游影响。**
-   - 若审稿者另行补写了一段新推导来修补缺口，将其单列为「新候选」交回，绝不当作对原稿的通过验证。
-   - 凡确认原稿存在错误或需更改共享引理接口，立即调用 `lemma-blast-radius` 沿依赖图追查受影响下游，仅对失去依据的项标明勘误与恢复条件（独立成立的结论不随之撤回）。原则：`principle-minimal-rollback`。
-
-## 验收出口
-
-- 交付结构化审查报告：所审固定版本、四项核查结果（`refute` 跨家族意见、`statement-auditor` 盲审结论、计算证书独立重放结果与正/负例校准输出、未覆盖范围清单）。
-- 每条异议都定位到具体行号/式子或缺失材料，并严格区分「证伪」「论证未闭合」与「未核原件」。
-- 明确给出本轮可授予的最高 Claim Tier（未发现缺口只报告所审范围，绝不把未重放证书或未审下游混入通过项）。
+**Reply:** pinned version, results of all three gates (with `file:line` per surviving issue and `Disproved` vs `Unclosed` split), uncovered scope, and maximum earned Claim Tier.

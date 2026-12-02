@@ -1,16 +1,14 @@
 ---
 name: principle-blueprint-before-tactics
-description: "处理大型定理、多步推演或非平凡 Lean 4 形式化前应用。先定核心定义与引理依赖图（DAG），再逐个微引理验收，避免单体证明雪崩。"
+description: Build a Blueprint DAG with pinned definitions and lemma interfaces before writing long algebra or Lean 4 tactics.
 disable-model-invocation: true
 ---
 
-# 蓝图先于算式与 Tactic
+# Blueprint Before Tactics
 
-面对多步定理或长篇形式化任务，不要一上来就陷入代数展开或 tactic 试错。先画清数学蓝图，把结构风险消灭在动笔之前。
+Map the mathematical dependency structure before grinding through algebra or Lean tactics. Catch structural incompatibilities at the interface level.
 
-按蓝图驱动的节奏推进证明：
-
-- **先锁核心定义与记号**：固定对象定义、不变量与接口类型，避免证明写到一半因定义别扭而全盘推倒。
-- **先建引理依赖图（DAG）**：把主定理拆成职责单一、输入输出清晰的微引理，确保依赖无环且每一步有明确数学意义。
-- **逐个微引理验收**：按拓扑序逐个攻克并独立核验微引理（未完成节点用显式接口占位），把 tactic 失败和算式返工锁死在局部。
-- **遇雪崩立刻停手重构**：当单个证明块持续膨胀、反复回溯或超过一眼能读懂的范围时，停止堆砌 tactic，回到蓝图层重新切分引理边界。
+- **Pin definitions first**: fix core objects, invariants, and types before deriving downstream steps.
+- **Build an acyclic Blueprint DAG**: factor the main theorem into single-responsibility micro-lemmas with explicit inputs and outputs.
+- **Verify leaf by leaf**: prove and check lemmas in topological order so failures stay localized.
+- **Pause and refactor on sprawl**: when one proof block balloons or thrashes, stop writing tactics and re-cut the lemma boundaries in the blueprint.

@@ -1,18 +1,15 @@
 ---
 name: principle-statement-fidelity
-description: "撰写命题、拆分引理或形式化翻译时应用。保证最终陈述的量词、定义、边界条件与假设和原题 1:1 等价，严禁为过证或过编译而暗中弱化命题。"
+description: Keep the final theorem or Lean signature semantically 1:1 with the original problem statement.
 disable-model-invocation: true
 ---
 
-# 题面保真与防语义漂移
+# Statement Fidelity
 
-最终证明或形式化声明必须与原题在语义上 1:1 等价。为了凑过推理或凑过 Lean 4 类型检查而暗中修改题面，得到的不是原题的解，而是另一道题的假阳性交付。
+Keep every proved statement and Lean 4 formalization semantically 1:1 with the verbatim original problem. A clean proof of a silently weakened statement solves the wrong problem.
 
-核对以下四个高发漂移点：
-
-- **量词顺序与作用范围**：逐个核对全称与存在量词的嵌套次序，以及常数依赖关系（例如一致界与逐点界）。
-- **定义与结构**：直接沿用原题标准定义，不偷偷替换成更强、更光滑或更特化的替代定义。
-- **边界与退化条件**：保留原始定义域与端点（开闭区间、正整数与非负整数、`n >= 1` 与 `n >= 2`、零测或零分母情形），不私自加“充分大”或“一般位置”假设。
-- **反例与修订显式化**：若原题确实错误或缺少必要条件，直接报告反例或提出显式修订版命题，绝不在原名称下静默改写结论。
-
-宣布完成前，将最终定理陈述与原题逐词逐符号对照一次；任何新增前提都必须显式暴露给调用方。
+Check four drift points before declaring done:
+- **Quantifiers**: verify nesting order, scope, and constant dependence (uniform vs pointwise).
+- **Definitions**: reuse the problem's exact definitions rather than smoother or stricter substitutes.
+- **Boundaries**: preserve original domains, endpoint inclusivity (`n >= 1` vs `n >= 2`, open vs closed, zero-measure/zero-denominator cases) without adding "sufficiently large" or "general position".
+- **Explicit revisions**: when the original claim is false or missing a hypothesis, report a counterexample or label the result explicitly as a conditional theorem.

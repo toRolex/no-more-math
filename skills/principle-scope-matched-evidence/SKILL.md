@@ -1,16 +1,14 @@
 ---
 name: principle-scope-matched-evidence
-description: "汇总计算验证、数值实验或交付最终结论时应用。让主张量词与证据覆盖范围严格一致，有限区间核验绝不写成全称结论，未重放外部大计算须明示。"
+description: Match every claim's quantifiers to the exact verified domain, keeping finite sweeps and unverified external computations bounded.
 disable-model-invocation: true
 ---
 
-# 证据与主张同范围
+# Scope-Matched Evidence
 
-证据证明了多大范围，结论就只能主张多大范围。把有限验证包装成一般定理，是数学研究与计算辅助证明里最隐蔽的越界行为。
+Claim only the exact domain your evidence covers. Presenting a finite sweep as a universal theorem is the subtlest form of mathematical overclaiming.
 
-对齐主张与证据时遵守以下规则：
-
-- **有限证据只支撑有限陈述**：在 `n <= 10^6` 或有限网格上跑通的枚举与数值检验，只能写成“在已检范围内成立”，绝不能写成对所有 `n` 成立的全称结论。
-- **禁止趋势外推冒充证明**：经验拟合、渐近数值观察或抽样测试只能作为启发或猜想依据，不构成严格界或存在性证明。
-- **未重放外部计算必须明示**：凡依赖外部数据库、已发表大表或未在本地重跑的 SAT/CAS 计算结果，必须显式标注“引用外部结果，未重放”。
-- **联动更新范围边界**：当条件收紧、参数范围缩小或部分分支尚未验证时，同步收窄结论表述，确保读者不会把局部核验误读为全局定理。
+- **Keep finite checks finite**: sweeps up to `n <= 10^6` or finite grids justify "holds in the checked range", never universal quantification over all `n`.
+- **Keep trends heuristic**: empirical fits and sampled asymptotics motivate conjectures without proving bounds or existence.
+- **Label unverified external runs**: mark external tables, databases, or un-replayed SAT/CAS outputs as `External, unverified locally`.
+- **Shrink claims with scope**: whenever hypotheses tighten or domains narrow, tighten the theorem statement immediately to match.

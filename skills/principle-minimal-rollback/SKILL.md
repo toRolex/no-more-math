@@ -1,16 +1,14 @@
 ---
 name: principle-minimal-rollback
-description: "共享定义、核心引理或前提假设被修正或推翻时应用。沿实际依赖图精准追清受污染下游并保留勘误，绝不连坐撤回仅作背景引用或另有独立证明的结论。"
+description: Trace real dependency graphs after a shared lemma or premise changes so only affected downstream nodes roll back while independent results stay intact.
 disable-model-invocation: true
 ---
 
-# 精准局部回退
+# Minimal Rollback
 
-发现共享引理、定义或常数有误时，既不能放任错误继续污染下游，也不能情绪化地整批推倒重来。回退半径必须严格由真实逻辑依赖决定。
+When a shared lemma, definition, or constant breaks, contain contamination without discarding independent work. Let the real dependency DAG set the rollback radius.
 
-执行变更影响分析与回退：
-
-- **沿实际依赖图追清污染**：顺着定理与证书的真实 DAG 追踪，只降级或作废那些证明路径实质依赖受损节点的下游结论。
-- **拒绝连坐撤回**：对于仅把该引理当作背景动机引用、或已存在另一条独立完整证明路径的结论，明确标记为“不受影响”并予以保留。
-- **保留旧版勘误轨迹**：显式记录旧版本错在哪里、修正了什么，以及哪些节点受污染、哪些节点免受波及，绝不静默覆盖历史记录。
-- **按拓扑序恢复等级**：修复上游节点后，只对受污染集合按依赖拓扑序逐一重验，验证通过后再恢复其证据等级。
+- **Trace real dependencies**: follow actual theorem and certificate DAG edges, downgrading only downstream nodes whose proof genuinely relies on the broken node.
+- **Preserve independent results**: mark background mentions and theorems with independent proof paths as `UNAFFECTED_CLEARED` and keep them intact.
+- **Record structured errata**: log what broke, what changed, and which nodes moved rather than silently overwriting history.
+- **Restore in topological order**: after fixing the upstream node, re-verify only the impacted subgraph in topological order before restoring Claim Tiers.

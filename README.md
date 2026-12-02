@@ -154,7 +154,7 @@ uv run python scripts/install_symlinks.py \
 uv run python scripts/sync_resources.py --check
 
 # 运行单一高层黑盒校验接缝（结构、链接边界、路由与文档一致性、禁用模型拦截、
-# 隔离临时目录软链安装自测以及 5 项负例报红校准）
+# 隔离临时目录软链安装自测以及 12 项负例报红校准）
 uv run python scripts/validate_suite.py
 ```
 

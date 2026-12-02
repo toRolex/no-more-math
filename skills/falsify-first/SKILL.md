@@ -1,69 +1,27 @@
 ---
 name: falsify-first
-description: "反例先行探测工作流：在投入重型证明前，通过边界退化情形、小规模穷举、对抗采样与精确有理/符号/SMT 搜索主动击穿猜想或关键引理，并将失败经验沉淀入 Dead-End Ledger。用于 /falsify-first 或证明前排雷。"
+description: Probe a conjecture or key lemma with cheap boundary, small-case, adversarial, and exact/SMT searches to find counterexamples before investing in a proof.
 disable-model-invocation: true
 ---
 
 # Falsify First
 
-在投入长篇证明或 Lean 形式化之前，先假设目标猜想或关键引理可能是错的，用最低成本主动寻找反例或精确边界障碍。
+Assume a conjecture or bottleneck lemma may be false and try to break it cheaply before investing in long proofs or Lean formalization. Grounds: `principle-falsify-before-proving`, `principle-kernel-over-prose`, `principle-scope-matched-evidence`, `principle-tier-the-claim`.
 
-遵循原则：`principle-falsify-before-proving`、`principle-kernel-over-prose`、`principle-scope-matched-evidence`、`principle-tier-the-claim`。
+Run all Python probes via `uv run` with fixed, printed random seeds. Treat floating-point anomalies as leads only; every counterexample requires exact arithmetic confirmation. Passing a finite sweep yields at most `Numerical` tier within the tested scope.
 
-## 核心纪律
+## Steps
 
-- **先证伪，后证明**：未经反例探测的高风险猜想与关键引理，不得直接投入重算力长证明。
-- **脚本环境规范**：所有 Python 探测脚本一律通过 `uv run` 执行，禁止依赖宿主杂乱环境；随机搜索必须固定并打印随机种子以便复现。
-- **浮点异常不是反例**：浮点舍入误差、数值病态或求解器未收敛绝不能冒充数学反例。任何疑似反例必须经精确算术（有理数、整数、符号化简或严格区间算术）独立复核。
-- **未击穿不是证明**：在有限范围内未找到反例，最高只能给出证据阶梯第 2 档「数值」（并精确声明覆盖范围），绝不能写成「已验证成立」。
+1. **Split premises and target.** Read the primary statement and extract the full hypothesis set `H` (domains, regularity, lower bounds, symmetries) and target conclusion `C`. Resolve ambiguous premises before running searches so you do not generate out-of-scope false counterexamples.
+2. **Probe in four rising-cost layers** within a fixed time/compute budget, stopping on the first candidate hit:
+   - **Layer 1 (seconds)**: boundary and degenerate cases (`n = 0, 1, 2, 3`, empty/zero/singular objects, repeated roots, equality boundaries, `0 / +-1 / inf` limits, low-dimension degeneracies).
+   - **Layer 2 (seconds-minutes)**: exhaustive exact sweeps over small integer grids, small-denominator rationals, finite fields, small graphs/meshes, or low-degree polynomials.
+   - **Layer 3 (minutes)**: random, adversarial-perturbation, and optimization searches minimizing the conclusion's safety margin.
+   - **Layer 4 (as needed)**: exact symbolic (`fractions`, `sympy`), rigorous interval (`mpmath.iv`), or SAT/SMT (`z3`) solving of `H /\ ~C`.
+3. **Promote candidate hits strictly.** Before declaring a counterexample `x*`:
+   - verify every explicit and implicit premise in `H(x*)`;
+   - recheck `H(x*) /\ ~C(x*)` in a separate exact-arithmetic/symbolic script using explicit `if` checks (never `assert`) and print exact discrepancies;
+   - shrink `x*` to a minimal human-readable witness with a single `uv run` replay command (hand off to `refute` or `create-certificate-verifier` for formal delivery).
+4. **Capture near-misses and Dead-End Ledger entries.** Record the exact coverage matrix (parameter bounds, families, sample count, seed, command), tight near-miss extremizers, and structured Dead-End Ledger entries for any killed conjecture, construction, or strengthened lemma.
 
-## 执行步骤
-
-### 1. 拆解待测命题的精确前提与靶点
-
-读取原题面或蓝图引理原件，逐条拆成两部分：
-
-- **必须满足的前提集合 `H`**：域限制、正则性、维数/规模下界、对称性、归一化条件。
-- **试图击穿的结论 `C`**：不等式方向、等号条件、存在性/唯一性、结构不变性。
-
-若前提 `H` 本身模糊，先补清再测，防止浪费算力构造不满足前提的假反例。
-
-### 2. 按成本递增执行四层探测阶梯
-
-设定明确的时间与算力上限（例如单轮快速探测控制在数分钟至半小时级），按以下顺序推进，命中即停并进入第 3 步：
-
-1. **第一层：边界与退化情形（秒级）**
-   - 检查最小参数（$n=0, 1, 2, 3$）、空集、零向量、单位/奇异矩阵、重根、等号边界、对称极点、系数取 $0 / \pm 1 / \infty$ 极限、低维退化。
-2. **第二层：小规模精确穷举（秒至分钟级）**
-   - 在小整数格点、小分母有理数、有限域、小图/小网格、低次多项式或离散组合族上做完备穷举。
-3. **第三层：随机与对抗极值搜索（分钟级）**
-   - 结合随机采样、边界附近扰动、病态构造族与无导数/梯度/退火极值优化，专门最小化「结论安全余量」（margin），主动逼近违背结论的区域。
-4. **第四层：精确符号与 SMT/SAT 探测（按需）**
-   - 使用 `fractions`、`sympy`、严格区间算术（`mpmath.iv` / interval）或 SMT/SAT 求解器（如 Z3）在精确约束下直接求解 `H ∧ ¬C`。
-
-### 3. 命中疑似反例时的升级协议（Promotion Protocol）
-
-一旦发现任何疑似违背 `C` 的实例 `x*`，**严禁直接宣告证伪**，必须完成三步独立核验：
-
-1. **前提完备性核查**：逐条核对 `x*` 是否严格满足 `H` 中的**每一项**显式与隐含前提（防止越界输入）。
-2. **独立精确复算**：脱离原搜索脚本，编写独立的精确算术/符号核验脚本（不使用被 `-O` 剥离的 `assert`，显式判别并输出精确差值），确认 `H(x*)` 为真且 `C(x*)` 严格为假。
-3. **最小化与固化**：尽量简化为更小、更易人工读懂的最小反例见证（minimal witness）；记录单条可复现命令。若该反例用于正式结论交付，进一步交由 `refute` 复审或 `create-certificate-verifier` 固化为可重放证书。
-
-### 4. 未命中反例与负信号沉淀（Dead-End Ledger）
-
-若在预算内未找到反例，同样提炼高价值信息：
-
-- **精确覆盖矩阵**：记录已穷举/采样的参数范围、样本量、构造族、数值精度、随机种子与运行命令。
-- **近反例与极值结构（Near-Miss）**：记录使安全余量最接近 0 的极值构造；它们往往揭示证明必须抓住的紧致性、等号条件或真正障碍。
-- **写入 Dead-End Ledger**：若本轮探测淘汰了某条错误猜想、某类无效构造或某个过强的中间引理，提炼一条结构化负信号记录（失败对象、精确边界/反例、失效原因、对后续路线的约束）写入课题的 Dead-End Ledger，防止团队重复踩坑。
-
-## 输出格式
-
-- **探测对象**：命题/引理 ID、精确前提 `H` 与靶点结论 `C`。
-- **结果判定**：三选一：
-  - `CONFIRMED_COUNTEREXAMPLE`（已获独立精确核实的真反例）
-  - `NEAR_MISS_OR_BOUNDARY_CONSTRAINT`（未击穿主结论，但发现紧边界/近反例或击穿了某加强版）
-  - `NO_COUNTEREXAMPLE_IN_SCOPE`（在已测范围内未发现反例；证据档位上限：`数值`）
-- **覆盖范围与复现命令**：精确参数范围、随机种子、脚本路径与 `uv run` 单条复现命令。
-- **反例见证或近反例摘要**：具体数值/符号对象、精确差值与前提逐项核对结果。
-- **Dead-End Ledger 条目**：可直接归档的负信号记录（若无淘汰项则写「无新增淘汰路线」）。
+**Reply:** probed target (`H` and `C`), verdict (`CONFIRMED_COUNTEREXAMPLE` / `NEAR_MISS_OR_BOUNDARY_CONSTRAINT` / `NO_COUNTEREXAMPLE_IN_SCOPE` capped at `Numerical`), exact coverage and `uv run` replay command, witness or near-miss summary, and Dead-End Ledger entry.

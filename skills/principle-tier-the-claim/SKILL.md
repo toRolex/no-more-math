@@ -1,20 +1,18 @@
 ---
 name: principle-tier-the-claim
-description: "输出研究结论、评审裁决或最终交付物时应用。显式标出 6 档证据等级（猜想 -> 数值 -> 候选 -> 已审 -> 证书 -> Lean 内核），并严格区分数学正确性与文献新颖性。"
+description: Stamp every mathematical claim with its exact 6-tier Claim Tier and report mathematical correctness separately from literature novelty.
 disable-model-invocation: true
 ---
 
-# 结论严格分档
+# Tier the Claim
 
-所有数学交付物都必须给每条主张贴上明确的证据档位，绝不靠修辞抬高可信度。一条推理链的整体等级受限于其最弱的未核环节。
+Assign every mathematical claim its exact Claim Tier; a proof chain inherits the tier of its weakest unverified link.
 
-严格使用以下 6 档证据等级（由低到高）：
+1. **Conjecture**: heuristic observation or unproved proposition.
+2. **Numerical**: finite sweeps, small-case enumeration, or floating-point experiments.
+3. **Candidate**: self-consistent draft proof not yet audited from primaries.
+4. **Audited**: passed cross-family adversarial review (`refute`) and isolated blind statement audit (`statement-auditor`) with zero open gaps or drift.
+5. **Certificate**: independently reconstructed from raw parameters in exact or rigorous interval arithmetic and dual-calibrated (un-replayed external runs are labeled `External, unverified locally` and stay outside this tier).
+6. **Lean Kernel**: full `lake build` zero `sorry`, `#print axioms` inside `[propext, Classical.choice, Quot.sound]`, no unapproved `native_decide`, and Mode 2 `statement-auditor` pass.
 
-- **猜想**：启发式判断或尚未证明的命题。
-- **数值**：有限样本、小例枚举或数值/浮点实验支持。
-- **候选**：作者完成的自洽证明草稿，尚未经过独立原件审查。
-- **已审**：已通过跨模型家族对抗审查（`refute`）与隔离上下文定理陈述盲审（`statement-auditor`），均未发现未闭合逻辑缺口或语义漂移。
-- **证书**：由独立于生成器的校验器从原始参数原地重建对象，并在精确算术或严格区间算术下通过正例与「格式合法但数学错误」负例双校准。未在本地重放的外部计算一律标为「引用外部结果，未重放」，不得列入本档。
-- **Lean 内核**：完整 `lake build` 零 `sorry`、`#print axioms` 仅含白名单公理、无未批准的 `native_decide` 信任边界扩展，且通过 `statement-auditor` 终审。
-
-交付时必须将 **数学正确性**（命题达到哪一档 Claim Tier）与 **文献新颖性**（显式标为 `UNKNOWN` / `KNOWN` / `NEW`）分开陈述；证明正确不等于首次发现，未做文献核查时新颖性一律标为 `UNKNOWN`。
+Report **correctness** (Claim Tier) separately from **literature novelty** (`UNKNOWN` / `KNOWN` / `NEW`, defaulting to `UNKNOWN` until literature is audited).

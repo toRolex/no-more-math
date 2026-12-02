@@ -1,16 +1,14 @@
 ---
 name: principle-teachable-proof
-description: "整理证明稿、重构 Lean 4 证明脚本或对外交付数学成果时应用。保证每一步推导可解释、可追溯、可传授，拒绝不可维护的黑盒暴力堆砌。"
+description: Structure proofs and Lean scripts so every step is explainable, traceable, and modular rather than an opaque brute-force block.
 disable-model-invocation: true
 ---
 
-# 可解释、可追溯、可传授
+# Teachable Proof
 
-证明不只是让检查器返回退出码 `0`，它还是承载数学理解的载体。人类数学家读完应当能看懂核心机制、追到每一步依据，并能清晰地讲授给他人。
+A proof carries mathematical understanding, not just an exit code `0`. Another mathematician should follow the core mechanism, trace every step, and teach it clearly.
 
-交付证明与形式化脚本时遵守四条可读性准则：
-
-- **先亮核心机制**：在展开冗长代数或 tactic 细节前，先点明关键不变量、构造方法、障碍机制或归约思路。
-- **每步可追溯**：每个关键跃迁明确指向具体定义、引理或前提条件，不留无来历的“魔法常数”与神秘放缩。
-- **隔离机械计算**：把繁琐的代数化简或枚举验证封装进命名清晰的辅助引理，避免把主定理淹没在噪声里。
-- **拒绝黑盒堆砌**：对动辄数百行、不可读、难维护的暴力 tactic 泥潭或复制粘贴分情形，必须在交付前重构为模块化结构，宁要清晰短链，不要脆弱蛮力。
+- **Lead with the mechanism**: state the key invariant, construction, obstruction, or reduction before algebra or tactic details.
+- **Keep every step traceable**: point each transition to a named definition, lemma, or premise with zero unmotivated magic constants.
+- **Isolate mechanical calculations**: factor heavy algebra or case enumerations into clearly named helper lemmas so the main chain stays readable.
+- **Refactor brute-force blocks**: split long opaque tactic dumps or copy-pasted case splits into modular lemmas before shipping.

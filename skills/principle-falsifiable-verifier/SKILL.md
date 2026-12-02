@@ -1,15 +1,13 @@
 ---
 name: principle-falsifiable-verifier
-description: "编写、维护或依赖计算证书校验器与形式化检查脚本时应用。校验器必须独立于生成器从原参数重建对象，并通过正例通过加合法格式错误负例报红的双向校准。"
+description: Dual-calibrate every verifier from raw parameters with a passing positive case and a syntactically valid, mathematically wrong negative case.
 disable-model-invocation: true
 ---
 
-# 校验器必须可证伪
+# Falsifiable Verifier
 
-一个只在正例上亮绿灯的校验器什么也不能证明。它可能根本没读关键字段、漏检了核心约束，或只是在复读生成器算好的中间结论。
+A verifier that has only ever passed proves nothing. It may ignore key fields, skip core inequalities, or echo the generator's precomputed verdict.
 
-交付或采信任何校验器前，必须满足两条硬标准：
-
-- **双向校准（正例绿 + 负例红）**：除了真实有效证书通过外，还必须构造至少一个“格式完全合法但数学上错误”的负例（如翻转不等号、破坏守恒量、篡改边界常数或删去一条覆盖分支），证明校验器会稳定报红。
-- **独立于生成器重建对象**：校验器只能吃原始题目参数与证书载荷，必须独立重建待验数学对象与不变量，严禁复用求解器内部状态或直接信任生成器预计算出的判定结果。
-- **负例漏检即判校验器失效**：只要任意一个数学错误负例通过检查，就视同校验器本身有缺陷，在修好并重跑双向校准前不得签发证书级结论。
+- **Dual-calibrate every check**: run both a real valid witness (exits `0`) and at least one syntactically valid, mathematically wrong negative case (flipped inequality, broken invariant, perturbed constant, missing branch) that fails non-zero at the exact intended condition.
+- **Rebuild independently from raw parameters**: reconstruct mathematical objects and invariants directly from problem parameters and witness payloads without reusing solver internals or generator verdict flags.
+- **Treat missed negatives as verifier bugs**: if any mathematically wrong negative case passes, fix the verifier and rerun dual calibration before issuing `Certificate` or `Lean Kernel` claims.

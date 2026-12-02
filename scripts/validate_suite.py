@@ -7,7 +7,7 @@ Validates:
    22 Not-shipped-here pstack skills, 8 global pstack principles, forbidden model guard).
 3. Symlink installation, safety guards, backup & preservation contracts in an isolated
    temp workspace, plus optional read-only verification of real installed targets.
-4. Built-in negative-case calibration (7 cases) asserting each injected fault triggers
+4. Built-in negative-case calibration (12 cases) asserting each injected fault triggers
    its specific expected error.
 """
 
@@ -391,8 +391,8 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
     entry_text = entry_md_path.read_text(encoding="utf-8") if entry_md_path.is_file() else ""
     readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
 
-    entry_triggers_tokens = extract_backtick_tokens(extract_section(entry_text, "非谈判红线与触发器"))
-    entry_principles_tokens = extract_backtick_tokens(extract_section(entry_text, "原则索引"))
+    entry_triggers_tokens = extract_backtick_tokens(extract_section(entry_text, "Non-negotiables"))
+    entry_principles_tokens = extract_backtick_tokens(extract_section(entry_text, "Principles"))
     readme_playbooks_section = extract_section(readme_text, "操作流程")
     readme_playbooks_tokens = extract_backtick_tokens(readme_playbooks_section)
     readme_math_principles_tokens = extract_backtick_tokens(extract_section(readme_text, "数学原则"))
@@ -606,7 +606,7 @@ def run_isolated_install_test(root: Path) -> list[str]:
 
 
 def run_negative_calibration(root: Path) -> list[str]:
-    """Prove the validator catches all 7 fault classes with exact expected diagnostics."""
+    """Prove the validator catches all 12 fault classes with exact expected diagnostics."""
     errors: list[str] = []
 
     def expect_failure(case_name: str, expected_substr: str, mutate_fn, use_fleet: bool = False) -> None:

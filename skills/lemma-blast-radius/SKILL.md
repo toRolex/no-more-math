@@ -1,79 +1,36 @@
 ---
 name: lemma-blast-radius
-description: "共享引理、假设、记号或证书接口变更后的下游定理影响面追踪与最小回退范围界定。沿真实依赖图区分直接受污染下游、背景引用与独立已证成果，保留旧版勘误并锁定最小回退边界。用于 /lemma-blast-radius 或评估引理改动波及面。"
+description: Trace real logical dependents of a modified or broken shared lemma, assumption, notation, or certificate interface and define the Minimal Rollback boundary.
 disable-model-invocation: true
 ---
 
 # Lemma Blast Radius
 
-当一条共享引理、前置假设、核心记号、常数表或计算证书接口被修正、削弱或击穿时，沿真实逻辑依赖图精确追查下游波及面，界定**最小回退边界**。只做影响面审计与回退计划，未经明确授权不直接大面积改稿或删除历史版本。
+Trace what a changed, weakened, or refuted shared lemma, hypothesis, constant, or certificate interface breaks downstream across manuscripts, scripts, certificates, and Lean files, then define the Minimal Rollback boundary. Audit and plan only; make no bulk edits without authorization. Grounds: `principle-minimal-rollback`, `principle-primary-source-only`, `principle-explicit-obligations`, `principle-tier-the-claim`.
 
-遵循原则：`principle-minimal-rollback`、`principle-primary-source-only`、`principle-explicit-obligations`、`principle-tier-the-claim`。
+Listing grep hits is not the job: grep misses implicit constant/schema coupling and flags harmless background mentions. Trace real logical dependency edges and preserve old versions with structured errata rather than silently overwriting history.
 
-## 核心纪律
+## Verification ladder for "cleared" claims
 
-- **超越字面搜索**：单纯 `grep` 引理编号既会漏掉隐式依赖（未显式写编号但沿用了相同常数、记号约定、证书 schema 或传递依赖的下游），也会误伤仅在引言/备注里顺口提及的背景段落。必须追踪**真实逻辑依赖边**。
-- **三类节点严格分流**：绝不因一条引理出错就恐慌性推翻整篇论文，也绝不放过隐藏的传递污染。明确区分：
-  1. 直接或传递受污染的下游定理/推论/脚本；
-  2. 仅作背景对比或历史提及的无关段落；
-  3. 拥有独立证明路径、天然不受本次变更影响的已证成果。
-- **保留旧版与勘误（Preserve + Errata）**：严禁悄悄覆盖抹平旧版本结论与错误历史；必须明确旧版快照留痕位置与结构化勘误记录（原表述、新表述、失效原因、受影响条目）。
-- **靠实测核清安全前提**：声称某下游「未受影响」不能靠口头感觉，必须给出精确行号证据、逻辑推演或实际运行脚本/`lake build` 的结果。
+Push each key safety fact as far down this ladder as is cheap, and state where it stopped:
+1. Assertion only (never sufficient).
+2. Exact primary `file:line` reference.
+3. Step-by-step check that call sites satisfy the tightened premise or have an independent proof path.
+4. Executed check (`uv run` certificate replay or `lake build`) confirming zero breakage.
 
-## 安全事实核实阶梯
+## Steps
 
-对每条「某下游安全未受影响」的关键断言，尽量推到最深可执行层级并标明停在哪一层：
+1. **Characterize the change.** Read before/after primaries and state the logical direction: tightened premise, weakened conclusion, or changed notation/constant/schema meaning. Extract **the one safety fact** that clears most downstream dependents if true (e.g., "new premise requires `n >= 3` while Section 4 assumes `n >= 5`").
+2. **Trace five dependency edge classes:**
+   - explicit references (`\ref{}`, `Lemma X`, Lean identifiers);
+   - transitive Blueprint DAG or Lean import chains (record hop count);
+   - implicit notation, constant bounds, normalizations, or thresholds used without citing the lemma ID;
+   - certificate generators and `verify-*` replay scripts sharing data schemas;
+   - corresponding Lean signatures, abstracts, and introductions restating the result.
+3. **Classify every candidate downstream node** from its full primary context:
+   - `IMPACTED_BROKEN`: fails new premise or needs lost conclusion strength; downgrade Claim Tier (old -> new) and add to Minimal Rollback.
+   - `IMPACTED_NEEDS_RECHECK`: likely still holds, but needs a bridge step, `verify-*` replay, or `lake build` rerun.
+   - `UNAFFECTED_CLEARED`: background mention only, independent proof path, or call site naturally satisfies the new premise (cite `file:line` or run output).
+4. **Lock Minimal Rollback and preserve errata.** Name the exact nodes to roll back vs preserve intact, record the archived version/commit and a structured errata / Dead-End Ledger entry, and give the topological re-verification order.
 
-1. 仅口头判断（不可采信）。
-2. 指向原件 `file:line` 与前后文引用关系。
-3. 逐条核对调用点传入参数严格满足收紧后的新前提，或确认存在不经该引理的独立证明分支。
-4. 实跑独立验证命令（如 `uv run` 重放证书脚本或 `lake build` 检查 Lean 依赖图）证明该分支零断裂。
-
-## 执行步骤
-
-### 1. 精确刻画变更本体
-
-阅读变更前后的原件（论文稿件、Blueprint DAG、证书格式文件、Lean 声明），逐项写清：
-
-- **变更对象**：引理/定义/记号/证书接口 ID 与文件路径。
-- **逻辑方向判断**：
-  - 前提是否**收紧**（下游调用点可能不再满足）？
-  - 结论是否**削弱**（下游依赖的界或性质可能不够用）？
-  - 记号、常数或证书 schema 是否**改变含义**（隐藏语义错位）？
-- **核心安全前提（The One Safety Fact）**：提炼决定大部分下游是否幸存的那 1 到 2 个核心事实（例如「新前提仅额外要求 $n \ge 3$，而第 4 节全部定理默认 $n \ge 5$」）。
-
-### 2. 沿真实依赖图正向追查
-
-围绕以下五类边展开全量追踪，不遗漏跨文件、跨介质（手稿 <-> 脚本 <-> 证书 <-> Lean）的隐式耦合：
-
-1. **显式引用边**：直接引用该引理编号、别名、标签（`\ref{}` / `Lemma X` / Lean 标识符）的定理、推论与证明。
-2. **传递依赖边**：沿 Blueprint DAG 或 Lean 导入链向后追至全部传递下游（A -> B -> C），标清传播跳数。
-3. **隐式记号与常数边**：未点名引理编号但直接使用了被改动的常数上界、归一化约定、临界阈值或参数表的公式与脚本。
-4. **证书与脚本接口边**：读写同一 JSON/CSV/矩阵/参数文件的生成脚本与 `verify-*` 重放验证器。
-5. **陈述保真与形式化边**：对应 Lean 声明或论文摘要/引言中对该结论的转述。
-
-### 3. 对每个下游节点做三分类裁定
-
-读取每个候选下游的完整原件上下文后，逐一归入三类之一：
-
-- **`IMPACTED_BROKEN`（已失效 / 必须回退）**：调用点无法满足新前提，或依赖了已不存在的旧结论强度。必须降级证据档位（按 6 档阶梯写清旧档 -> 新档）并列入最小回退清单。
-- **`IMPACTED_NEEDS_RECHECK`（需复核 / 界面重验）**：逻辑上可能依然成立，但需补一段衔接推理、重跑 `verify-*` 证书重放或重跑 `lake build` 确认。
-- **`UNAFFECTED_CLEARED`（已清白 / 保留）**：仅背景提及、或依赖独立证明路径、或调用点天然满足新前提。必须附原件 `file:line` 或实跑命令作为清白证据。
-
-### 4. 锁定最小回退边界与保留策略
-
-综合三分类结果，输出精确且克制的处置方案：
-
-- **最小回退集合**：仅列出必须降级并重探/重证的节点集合，明确哪些章节、引理、证书与 Lean 定理**原封保留不动**。
-- **旧版留痕与勘误条目**：记录须归档的旧版本标识（commit 或备份段落）与一条可直接并入勘误表/Dead-End Ledger 的结构化说明。
-- **重验顺序**：按拓扑序给出修复与复验路径（例如先修 `L2`，再重跑 `verify-<claim>` 或 `maintain-lean-verifier`，最后回补 `T0`）。
-
-## 输出格式
-
-- **变更摘要与逻辑方向**：旧/新陈述对照、文件路径、前提收紧/结论削弱/接口变动定性。
-- **核心安全前提**：单句陈述 + 核实层级（1-4）+ 证据。
-- **受污染下游（`IMPACTED_BROKEN`）**：表格列出节点 ID、`file:line`、依赖跳数、断裂原因、证据档位降级（旧档 -> 新档）。
-- **需复核下游（`IMPACTED_NEEDS_RECHECK`）**：节点、耦合点与所需最廉价复核命令。
-- **已清白保留（`UNAFFECTED_CLEARED`）**：节点、清白理由（背景引用 / 独立证明 / 天然满足前提）与原件证据。
-- **旧版保留与勘误草案**：旧版定位 + 结构化 Errata / Dead-End Ledger 记录。
-- **最小回退边界与下一步拓扑序**：明确只回退哪几条分支，以及建议转入 `prove` / `research-loop` / `maintain-certificate-verifier` / `maintain-lean-verifier` 的先后顺序。
+**Reply:** change summary and logical direction, the one safety fact (with ladder level and proof), `IMPACTED_BROKEN` table (node, `file:line`, hops, break reason, tier downgrade), `IMPACTED_NEEDS_RECHECK` with cheapest checks, `UNAFFECTED_CLEARED` with evidence, errata draft, and topological Minimal Rollback plan.

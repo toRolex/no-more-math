@@ -1,16 +1,14 @@
 ---
 name: principle-explicit-obligations
-description: "撰写、审查或修订数学证明时应用。逐项标出真实推理缺口、隐藏假设与未闭合分情形，不靠机械查禁词误伤合法的 WLOG 或标准引理调用。"
+description: Audit proofs for real logical gaps, hidden premises, and unclosed cases rather than scanning for banned words.
 disable-model-invocation: true
 ---
 
-# 显式标出缺失证明义务
+# Explicit Obligations
 
-审查证明的核心是找出尚未闭合的逻辑义务，而不是做关键词扫描。真正致命的漏洞往往藏在看似流畅的过渡句里，而不是某几个固定措辞中。
+Judge a proof by whether every logical obligation is closed, not by keyword matching. Fatal bugs hide inside smooth prose, while valid shorthand saves noise.
 
-按实质推理标准标注义务：
-
-- **锁定真实缺口**：重点核查隐含前提、未覆盖的边界与退化情形、极限或积分交换条件、量词跃迁，以及分母/测度可能为零的位置。
-- **写成可执行子目标**：每条缺口必须写清“当前已知什么、还缺哪条陈述、阻塞在哪一步”，不输出空泛质疑。
-- **不误伤合法数学缩写**：对称性真实成立时的 `WLOG`、前提已逐条核实的标准教材定理调用，都属于合法推理，不因字面简略而判错。
-- **不为零禁词放行**：即便全文避开了所有“显然”“容易看出”，只要缺少哪怕一条逻辑桥梁，仍必须判定为未闭合。
+- **Hunt real gaps**: check hidden assumptions, boundary and degenerate cases, limit/integral swaps, quantifier jumps, and zero denominators or zero-measure sets.
+- **State actionable subgoals**: for each gap, specify what is known, what statement is missing, and the exact step blocked.
+- **Allow valid mathematical shorthand**: accept justified `WLOG` by verified symmetry and textbook citations whose preconditions are explicitly checked.
+- **Reject smooth gaps**: mark any missing logical bridge as unclosed even when the prose avoids phrases like "obviously".
