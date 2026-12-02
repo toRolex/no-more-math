@@ -591,6 +591,33 @@ def run_isolated_install_test(root: Path) -> list[str]:
                     "install_symlinks mutated target before refusing nested --target overlap"
                 )
 
+        # Safety guard 5: refuse a second --target aliasing a symlink to be replaced (even with --backup-dir, zero writes)
+        alias_base = tmp_path / "alias-target-base"
+        alias_base.mkdir()
+        old_dest = tmp_path / "old-blueprint-dest"
+        old_dest.mkdir()
+        os.symlink(old_dest, alias_base / "blueprint")
+        alias_target = tmp_path / "alias-to-blueprint"
+        os.symlink(alias_base / "blueprint", alias_target)
+        alias_backup = tmp_path / "alias-backup"
+        canonical_blueprint_before = sorted(p.name for p in (root / "skills/blueprint").iterdir())
+        try:
+            install_symlinks.install_to_targets(
+                source_root=root,
+                targets=[alias_base, alias_target],
+                backup_root=alias_backup,
+            )
+            errors.append("install_symlinks failed to block --target aliasing a planned symlink")
+        except ValueError:
+            if sorted(p.name for p in alias_base.iterdir()) != ["blueprint"]:
+                errors.append("install_symlinks mutated alias_base before refusing aliased --target")
+            if os.readlink(alias_base / "blueprint") != str(old_dest):
+                errors.append("install_symlinks replaced alias_base/blueprint before refusing")
+            if alias_backup.exists():
+                errors.append("install_symlinks created backups before refusing aliased --target")
+            if sorted(p.name for p in (root / "skills/blueprint").iterdir()) != canonical_blueprint_before:
+                errors.append("install_symlinks polluted canonical skills/blueprint via aliased --target")
+
         # Normal install + chained relative symlink rewrite
         install_symlinks.install_to_targets(
             source_root=root,

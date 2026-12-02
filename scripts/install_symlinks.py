@@ -107,6 +107,39 @@ def _canonical_entry(path: Path) -> Path:
     return abs_p.parent.resolve() / abs_p.name
 
 
+def _walk_symlink_chain(path: Path, max_links: int = 40) -> set[Path]:
+    """Return every symlink traversed while resolving path, plus its terminal representations."""
+    visited: set[Path] = set()
+    abs_path = Path(os.path.abspath(str(path)))
+    visited.add(abs_path)
+    visited.add(_canonical_entry(abs_path))
+    visited.add(abs_path.resolve())
+
+    def _expand(current: Path, remaining_links: int) -> None:
+        cur = Path(current.anchor or "/")
+        for idx, part in enumerate(current.parts):
+            if idx == 0 and part == current.anchor:
+                continue
+            cur = Path(os.path.normpath(str(cur / part)))
+            if cur.is_symlink():
+                visited.add(cur)
+                if remaining_links <= 0:
+                    raise ValueError(f"Symlink resolution depth exceeded for path: {path}")
+                raw = Path(os.readlink(cur))
+                target = raw if raw.is_absolute() else (cur.parent / raw)
+                rest = current.parts[idx + 1 :]
+                next_path = Path(os.path.normpath(str(target.joinpath(*rest)))) if rest else Path(
+                    os.path.normpath(str(target))
+                )
+                visited.add(Path(os.path.normpath(str(target))))
+                _expand(next_path, remaining_links - 1)
+                return
+        visited.add(cur)
+
+    _expand(abs_path, max_links)
+    return visited
+
+
 def _paths_overlap(a: Path, b: Path) -> bool:
     """Return True if path a and path b are equal or one is an ancestor of the other."""
     return a == b or a in b.parents or b in a.parents
@@ -136,14 +169,16 @@ def install_to_targets(
     planned_targets: set[Path] = set()
     target_views_list: list[tuple[Path, set[Path]]] = []
     for target_dir in targets:
-        resolved_target = target_dir.resolve()
-        if resolved_target == source_skills_dir or source_skills_dir in resolved_target.parents:
-            raise ValueError(
-                f"Refusing to install symlinks inside canonical source skills directory: {target_dir}"
-            )
+        views = _walk_symlink_chain(target_dir)
+        for view in views:
+            if view == source_skills_dir or source_skills_dir in view.parents:
+                raise ValueError(
+                    f"Refusing to install symlinks inside canonical source skills directory: {target_dir}"
+                )
+        target_views_list.append((target_dir, views))
         abs_target = Path(os.path.abspath(str(target_dir)))
         canon_target = _canonical_entry(target_dir)
-        target_views_list.append((target_dir, {abs_target, canon_target, resolved_target}))
+        resolved_target = target_dir.resolve()
         for skill_src in skills:
             planned_targets.add(abs_target / skill_src.name)
             planned_targets.add(canon_target / skill_src.name)
@@ -154,15 +189,11 @@ def install_to_targets(
             for planned in planned_targets:
                 if view == planned or planned in view.parents:
                     raise ValueError(
-                        f"Refusing overlapping --target path '{target_dir}' inside planned symlink '{planned}'"
+                        f"Refusing overlapping --target path '{target_dir}' traversing planned symlink '{planned}'"
                     )
 
     for legacy in remove_legacy or []:
-        legacy_views = {
-            Path(os.path.abspath(str(legacy))),
-            _canonical_entry(legacy),
-            legacy.resolve(),
-        }
+        legacy_views = _walk_symlink_chain(legacy)
         for view in legacy_views:
             if _paths_overlap(view, source_skills_dir):
                 raise ValueError(
