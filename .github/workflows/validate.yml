@@ -12,6 +12,7 @@ on:
       - "README.md"
       - "GLOSSARY.md"
       - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/validate.yml"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "README.md"
       - "GLOSSARY.md"
       - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/validate.yml"
 
 jobs:
@@ -35,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       - name: Check portable prompt resources freshness
-        run: uv run python scripts/sync_resources.py --check
+        run: uv run --locked python scripts/sync_resources.py --check
 
       - name: Run black-box suite distribution and negative-case validation
-        run: uv run python scripts/validate_suite.py
+        run: uv run --locked python scripts/validate_suite.py

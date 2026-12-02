@@ -13,11 +13,11 @@
 ### 阶段 0：前置对齐与蓝图初始化
 
 1. 锁定精确题面、目标 Claim Tier 与总算力/轮次预算；核对目标子仓的 `AGENTS.md` 与阶段门约束，确保不存在未解禁的暂停限制。
-2. 跑前置查重（[literature-hunt.md](literature-hunt.md)）与初版引理依赖图（[blueprint.md](blueprint.md)），并初始化本课题的 **Dead-End Ledger（负信号台账）**（记录被淘汰思路、触发反例、障碍类型与适用范围）及 `show-me-your-work` 决策轨迹表。
+2. 跑前置查重（[literature-hunt.md](literature-hunt.md)）与初版引理依赖图（[blueprint.md](blueprint.md)），并初始化本课题的 **Dead-End Ledger（负信号台账）**（记录被淘汰思路、触发反例、障碍类型与适用范围）及 `show-me-your-work` 决策轨迹表（若当前环境未安装全局 `pstack`，改为直接在课题本地维护同名 Markdown/TSV 台账并标明未装 `pstack`）。
 
 ### 阶段 1：Lead 撒网（多路独立并行探索）
 
-3. Lead Agent 依据当前蓝图瓶颈，调用 `swarm` 或 `arena` 并行派出 `N` 条（通常 2 至 4 条）**机制真正不同**的独立路线（遵循 `~/.agents/math-models.md` 的 `explore swarm` 路由）。
+3. Lead Agent 依据当前蓝图瓶颈，调用 `swarm` 或 `arena` 并行派出 `N` 条（通常 2 至 4 条）**机制真正不同**的独立路线（遵循 `~/.agents/math-models.md` 的 `explore swarm` 路由）；若未安装全局 `pstack` 或当前环境无并发子代理能力，则降级为按相同隔离输入与 Dead-End Ledger 顺序逐路探索，并如实报告未启用并行。
 4. 每条 worker 的 kickoff 首行必须为 `Read <path>/worker.md before anything else.`，明确各自独立写入路径（禁止写冲突），并注入当前最新的 Dead-End Ledger 摘要，要求不得重复已知死胡同。原则：`principle-guard-the-context-window`、`principle-exhaust-the-design-space`。
 
 ### 阶段 2：单路 4 步微循环（每条 Branch 独立执行）
@@ -30,14 +30,14 @@
 
 ### 阶段 3：定时群体会商剪枝与负信号沉淀（Council Pruning）
 
-6. 到达预定检查点后，Lead 暂停新派发，收回所有在途分支简报，组织群体会商剪枝（可结合 `arena` 横向对比或按 `judgment / prose` 路由汇总）：
+6. 到达预定检查点后，Lead 暂停新派发，收回所有在途分支简报，组织群体会商剪枝（可结合 `arena` 横向对比或按 `judgment, prose` 路由汇总；缺装 `arena` 时由 Lead 直接按统一淘汰门槛逐路裁决）：
    - **剪枝标准**：已被反例击穿、遇到本质障碍、额外假设过强且无法消去、或连续多轮无实质进展的分支立即淘汰。
    - **坏点子转负信号**：每条被淘汰分支必须提炼至少一条可复用教训（具体反例参数、失效的中间不等式或结构障碍），写入 **Dead-End Ledger**，并在下一轮前广播回馈给所有幸存与新建 worker。
    - 原则：`principle-attack-the-premise`、`principle-encode-lessons-in-structure`。
 
 ### 阶段 4：人类周期战略拍板（Human Strategic Checkpoint）
 
-7. 每完成 1 至 2 轮群体剪枝，或出现重大路线分叉时，调用 `ketchup` 向研究者提交聚焦决策的短简报：
+7. 每完成 1 至 2 轮群体剪枝，或出现重大路线分叉时，调用 `ketchup` 向研究者提交聚焦决策的短简报（若未安装全局 `ketchup`，直接按以下三项结构输出决策摘要）：
    - 当前幸存路线的最新 Claim Tier 与核心突破；
    - 新增 Dead-End Ledger 条目（哪些路已被证明走不通及原因）；
    - 下一步备选动作（保留推进 / 终止止损 / 对最有希望的幸存路线分裂衍生子分支）。

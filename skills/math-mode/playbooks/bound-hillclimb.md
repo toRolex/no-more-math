@@ -14,7 +14,7 @@
    - 记录当前已知最佳基线数值、出处与复现脚本。
 2. **冻结评测与合法性校验脚本。** 用 `uv run` 编写一键评测与合法性校验工具，并按 `benchmark-checklist` 核对无精度漂移、无指标泄漏、无静默跳过失败样本；脚本必须同时输出目标指标、合法性检查通过状态与工作量计数。冻结前用合法正例与故意破坏约束的负例校准。原则：`principle-build-the-lever`、`principle-falsifiable-verifier`。
 3. **打开 TSV 决策台账。** 通过 `show-me-your-work` 创建并持续更新 `decision.tsv`（建议置于不污染仓库正文的工作日志路径），每次尝试记录一行：`id`、`hypothesis`（数学机制假设）、`change`、`before`、`after`、`delta`、`validity_gate`、`verdict`（`kept` / `reverted`）、`note`。每轮动手前先读台账。
-4. **按数学机制提出单变量假设。** 每轮尝试只检验一个清晰的数学假设（如「改用加权 Cauchy-Schwarz 拆分交叉项以降低系数」或「在极值边界处加密切分网格」），拒绝盲目乱调参。多条独立机制并存时，可按 `explore swarm` 或 `simulation / code` 路由派发并行子代理在独立工作路径试跑（首行读 [../worker.md](../worker.md)）。
+4. **按数学机制提出单变量假设。** 每轮尝试只检验一个清晰的数学假设（如「改用加权 Cauchy-Schwarz 拆分交叉项以降低系数」或「在极值边界处加密切分网格」），拒绝盲目乱调参。多条独立机制并存时，可按 `explore swarm` 或 `simulation, code` 路由派发并行子代理在独立工作路径试跑（首行读 [../worker.md](../worker.md)）。
 5. **严苛留弃与防噪声纪律。**
    - 在冻结的校验脚本上跑前后对比，必须同时满足：（a）合法性门禁全绿（精确算术或严密区间算术通过）；（b）指标改进超越数值误差并有实质收益。
    - 未达标或破坏合法性的改动一律整块回退，不留「也许以后有用」的残余补丁；但无论保留还是回退，都在 `decision.tsv` 与 Dead-End Ledger 中记清结果。原则：`principle-sequence-verifiable-units`。

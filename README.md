@@ -109,6 +109,7 @@ uv run python scripts/install_symlinks.py \
 - `skills/math-mode/references/math-agent.md`
 - `skills/math-mode/references/statement-auditor.md`
 - `skills/create-lean-verifier/references/statement-auditor.md`
+- `skills/maintain-lean-verifier/references/statement-auditor.md`
 
 不支持具名子代理的 harness 会直接读取这些随包副本并委派给通用子代理执行；编辑 `agents/*.md` 后运行 `uv run python scripts/sync_resources.py` 即可同步。
 

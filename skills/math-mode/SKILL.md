@@ -116,14 +116,14 @@ disable-model-invocation: true
 **数学工种模型路由与合规：**
 
 - 任务启动前先读取 `~/.agents/math-models.md`（由 `setup-math-mode` 维护）与 `~/.agents/model-availability.md`。
-- `~/.agents/math-models.md` 按七类数学工种分行路由：`proof / formal`（证明创意与 Lean 形式化）、`simulation / code`（数值仿真与反例脚本）、`refute`（跨家族对抗审稿）、`auditor`（定理陈述盲审）、`literature`（跨语种文献挖掘）、`explore swarm`（多路并行探索）、`judgment / prose`（综合判断与学术写作）。未单独配置的行沿用当前运行环境合规默认模型。
-- **硬合规红线：** `~/.agents/model-availability.md` 中的禁用名单与推理强度上限拥有绝对最高优先级。被本机禁用的系列（Grok、Kimi、DeepSeek、GLM）严禁作为任何工种的默认或回退模型，且任何调用不得超出对应接口的推理强度上限。`refute` 审稿必须强制选用与主证作者不同的可用模型家族；若可用家族不足，如实报告限制而非凑数。
+- `~/.agents/math-models.md` 按七类数学工种分行路由，键名与 `setup-math-mode` 严格一致：`proof, blueprint, formalize`（证明创意、蓝图与 Lean 形式化）、`simulation, code`（数值仿真与反例脚本）、`refute reviewers`（跨家族对抗审稿面板）、`statement auditor`（定理陈述盲审）、`literature`（跨语种文献挖掘）、`explore swarm`（多路并行探索）、`judgment, prose`（综合判断与学术写作）。未单独配置的行沿用当前运行环境合规默认模型。
+- **硬合规红线：** `~/.agents/model-availability.md` 中的禁用名单与推理强度上限拥有绝对最高优先级。被本机禁用的系列（Grok、Kimi、DeepSeek、GLM）严禁作为任何工种的默认或回退模型，且任何调用不得超出对应接口的推理强度上限。`refute reviewers` 审稿必须强制选用与主证作者不同的可用模型家族；若可用家族不足，如实报告限制而非凑数。
 
 ## 跨运行环境适配
 
 本套件按标准 Agent Skill 形态组织，适配 Claude Code、Codex、Pi、Antigravity、OpenCode 等运行环境：
 
-- **子代理工具：** Claude Code 用 `Agent`，OpenCode 用 `task`，Codex 用 `spawn_agent`，Antigravity 用 `invoke_subagent`。忽略不支持的参数；若当前环境无子代理能力（如未装扩展的 Pi），按步骤在单线程中依次执行并保持上下文隔离。
+- **子代理工具：** Claude Code 用 `Agent`，OpenCode 用 `task`，Codex 用 `spawn_agent`，Antigravity 用 `invoke_subagent`。忽略不支持的参数；若当前环境无独立子代理上下文隔离能力（如未装扩展的 Pi），普通委派可串行降级执行，但定理陈述盲审必须显式标注为「未隔离自查，未达最终盲审门槛」，不得冒充隔离盲审通过。
 - **代理提示词降级：** 未注册具名 `math-agent` / `statement-auditor` 时，直接读取并传入 [`references/math-agent.md`](references/math-agent.md) 与 [`references/statement-auditor.md`](references/statement-auditor.md)。
 - **配置与技能路径：** 数学模型配置统一读取 `~/.agents/math-models.md`，本机合规策略读取 `~/.agents/model-availability.md`。技能目录随环境位于 `.agents/skills/`、`.claude/skills/`、`.codex/skills/` 或 `.pi/skills/`。
 - **Python 与 Lean 工具链：** Python 数值、符号与重放脚本一律通过 `uv run` 执行；Lean 4 项目统一在项目根执行 `lake build` 与公理检查。

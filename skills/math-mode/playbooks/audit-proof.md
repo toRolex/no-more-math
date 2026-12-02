@@ -11,12 +11,12 @@
 ## 步骤
 
 1. **固定原件版本与审查范围。** 锁定具体提交哈希/文件版本、精确主张与承担结论的推导位置。只审当前版本的一手原件；若收到的是损坏摘录、聊天转述或代理重建稿，先取回原件再审，绝不拿重建稿替原稿过审。原则：`principle-primary-source-only`。
-2. **第一硬门：跨家族对抗证伪审稿（`refute`）。** 调用 `refute`，从 `~/.agents/math-models.md` 的 `refute` 槽位选取**与主证作者不同模型家族**的合规模型（严格遵守 `~/.agents/model-availability.md`）。要求审稿者专攻反例与精确逻辑断点，过滤空泛挑刺，并把每条异议明确归类为：
+2. **第一硬门：跨家族对抗证伪审稿（`refute`）。** 调用 `refute`，从 `~/.agents/math-models.md` 的 `refute reviewers` 槽位选取**与主证作者不同模型家族**的合规模型（严格遵守 `~/.agents/model-availability.md`）。要求审稿者专攻反例与精确逻辑断点，过滤空泛挑刺，并把每条异议明确归类为：
    - **证伪**（附具体反例或矛盾推导）；
    - **论证未闭合**（指出缺失前提、未证跳步或边界漏项）；
    - **缺失原件/输入**（尚无法判定）。
    原则：`principle-explicit-obligations`。
-3. **第二硬门：隔离上下文定理陈述盲审（`statement-auditor`）。** 启动全新独立子代理，首行读 [../worker.md](../worker.md) 并载入 [../references/statement-auditor.md](../references/statement-auditor.md)（按 `auditor` 槽位路由）。**只给它原始题面与最终定理/引理陈述，严禁传入证明过程、作者辩解或上下文叙事。** 核查假设、量词、定义域与边界是否 1:1 等价，拦截「证明全对但偷换题面」。原则：`principle-statement-fidelity`。
+3. **第二硬门：隔离上下文定理陈述盲审（`statement-auditor`）。** 启动全新独立子代理，首行读 [../worker.md](../worker.md) 并载入 [../references/statement-auditor.md](../references/statement-auditor.md)（按 `statement auditor` 槽位路由，执行 Mode 2 最终验收盲审）。**只给它原始题面与最终定理/引理陈述，严禁传入证明过程、作者辩解或上下文叙事。** 核查假设、量词、定义域与边界是否 1:1 等价，拦截「证明全对但偷换题面」。原则：`principle-statement-fidelity`。
 4. **第三硬门：计算证书与数值步骤独立重放。**
    - 若证明依赖有限区间验算、组合反例见证、精确有理矩阵或多项式证书：调用 `create-certificate-verifier`（首次）或 `maintain-certificate-verifier`（已有验证器），**从原始参数独立重建计算证据**，而非只比对摘要哈希。验证器必须通过正例与「格式合法但数学错误」负例的双校准。原则：`principle-falsifiable-verifier`、`principle-kernel-over-prose`。
    - 若涉及无本地可重放工件的大规模外部计算：明确标为「引用外部结果，未重放」，不得列入本次通过项或 `证书` 档。

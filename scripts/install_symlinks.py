@@ -1,4 +1,4 @@
-"""Idempotently back up legacy math-mode files and install absolute skill symlinks.
+"""Idempotently back up legacy math-mode files and install direct absolute skill symlinks.
 
 Usage:
   uv run python scripts/install_symlinks.py \
@@ -27,12 +27,23 @@ def discover_skills(source_root: Path) -> list[Path]:
     )
 
 
+def _unique_backup_dest(base_dest: Path) -> Path:
+    """Return a non-colliding destination path inside backup_root."""
+    if not base_dest.exists() and not base_dest.is_symlink():
+        return base_dest
+    idx = 1
+    while True:
+        candidate = base_dest.parent / f"{base_dest.name}.bak.{idx}"
+        if not candidate.exists() and not candidate.is_symlink():
+            return candidate
+        idx += 1
+
+
 def backup_path(path: Path, backup_root: Path) -> Path:
-    """Copy a file or directory into backup_root preserving its absolute path layout."""
-    rel = Path(str(path.resolve()).lstrip("/")) if not path.is_symlink() else Path(str(path).lstrip("/"))
-    dest = backup_root / rel
-    if dest.exists() or dest.is_symlink():
-        return dest
+    """Copy a file, directory, or symlink into backup_root without overwriting prior backups."""
+    abs_path = Path(os.path.abspath(str(path)))
+    rel = Path(str(abs_path).lstrip("/"))
+    dest = _unique_backup_dest(backup_root / rel)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         os.symlink(os.readlink(path), dest)
@@ -51,6 +62,45 @@ def remove_entry(path: Path) -> None:
         shutil.rmtree(path)
 
 
+def _is_direct_absolute_link(link_path: Path, expected_target: Path) -> bool:
+    """Return True only when link_path is a direct absolute symlink to expected_target."""
+    if not link_path.is_symlink():
+        return False
+    raw_target = Path(os.readlink(link_path))
+    return raw_target.is_absolute() and raw_target == expected_target and Path(
+        os.path.realpath(link_path)
+    ) == expected_target
+
+
+def _replace_with_symlink(
+    link_path: Path,
+    expected_target: Path,
+    backup_root: Path | None,
+    dry_run: bool,
+    report: dict[str, list[str]],
+) -> None:
+    """Back up an existing conflicting path (required) and replace it with a direct absolute symlink."""
+    exists_or_link = link_path.is_symlink() or link_path.exists()
+    if exists_or_link and backup_root is None:
+        raise ValueError(
+            f"Refusing to replace existing entry without --backup-dir: {link_path}"
+        )
+    if not dry_run:
+        if exists_or_link:
+            assert backup_root is not None
+            backed = backup_path(link_path, backup_root)
+            report["backed_up"].append(f"{link_path} -> {backed}")
+            remove_entry(link_path)
+        os.symlink(expected_target, link_path)
+        if not _is_direct_absolute_link(link_path, expected_target):
+            raise RuntimeError(
+                f"Symlink verification failed for {link_path}: "
+                f"raw={os.readlink(link_path)}, real={os.path.realpath(link_path)}, "
+                f"expected={expected_target}"
+            )
+    report["linked"].append(f"{link_path} -> {expected_target}")
+
+
 def install_to_targets(
     source_root: Path,
     targets: list[Path],
@@ -58,15 +108,24 @@ def install_to_targets(
     remove_legacy: list[Path] | None = None,
     dry_run: bool = False,
 ) -> dict[str, list[str]]:
-    """Install absolute symlinks for all skills to each target directory.
+    """Install direct absolute symlinks for all skills to each target directory.
 
-    Preserves unrelated skill directories (such as project-local verify-* skills).
-    Backs up any replaced non-symlink entries or legacy files before removing them.
+    Guards against installing into the canonical source skills/ directory,
+    preserves unrelated skill directories (such as project-local verify-* skills),
+    and requires --backup-dir before replacing or removing any existing entry.
     """
     source_root = source_root.resolve()
+    source_skills_dir = (source_root / "skills").resolve()
     skills = discover_skills(source_root)
     if not skills:
-        raise RuntimeError(f"No skills found under {source_root / 'skills'}")
+        raise RuntimeError(f"No skills found under {source_skills_dir}")
+
+    for target_dir in targets:
+        resolved_target = target_dir.resolve()
+        if resolved_target == source_skills_dir or source_skills_dir in resolved_target.parents:
+            raise ValueError(
+                f"Refusing to install symlinks inside canonical source skills directory: {target_dir}"
+            )
 
     report: dict[str, list[str]] = {"linked": [], "backed_up": [], "removed_legacy": []}
 
@@ -77,42 +136,21 @@ def install_to_targets(
             link_path = target_dir / skill_src.name
             expected_target = skill_src.resolve()
 
-            if link_path.is_symlink():
-                if Path(os.path.realpath(link_path)) == expected_target:
-                    report["linked"].append(f"{link_path} -> {expected_target}")
-                    continue
-                if not dry_run:
-                    if backup_root is not None:
-                        backup_path(link_path, backup_root)
-                        report["backed_up"].append(str(link_path))
-                    link_path.unlink()
-                    os.symlink(expected_target, link_path)
-            elif link_path.exists():
-                if not dry_run:
-                    if backup_root is not None:
-                        backup_path(link_path, backup_root)
-                        report["backed_up"].append(str(link_path))
-                    remove_entry(link_path)
-                    os.symlink(expected_target, link_path)
-            else:
-                if not dry_run:
-                    os.symlink(expected_target, link_path)
-
-            if not dry_run:
-                resolved = Path(os.path.realpath(link_path))
-                if resolved != expected_target:
-                    raise RuntimeError(
-                        f"Symlink verification failed for {link_path}: got {resolved}, expected {expected_target}"
-                    )
-            report["linked"].append(f"{link_path} -> {expected_target}")
+            if _is_direct_absolute_link(link_path, expected_target):
+                report["linked"].append(f"{link_path} -> {expected_target}")
+                continue
+            _replace_with_symlink(link_path, expected_target, backup_root, dry_run, report)
 
     for legacy in remove_legacy or []:
         if not legacy.exists() and not legacy.is_symlink():
             continue
+        if backup_root is None:
+            raise ValueError(
+                f"Refusing to remove legacy entry without --backup-dir: {legacy}"
+            )
         if not dry_run:
-            if backup_root is not None:
-                backup_path(legacy, backup_root)
-                report["backed_up"].append(str(legacy))
+            backed = backup_path(legacy, backup_root)
+            report["backed_up"].append(f"{legacy} -> {backed}")
             remove_entry(legacy)
         report["removed_legacy"].append(str(legacy))
 
@@ -129,7 +167,11 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="Target skills directory (repeatable)",
     )
-    parser.add_argument("--backup-dir", type=Path, help="Backup directory for replaced files")
+    parser.add_argument(
+        "--backup-dir",
+        type=Path,
+        help="Backup directory required whenever replacing or removing existing files",
+    )
     parser.add_argument(
         "--remove-legacy",
         type=Path,
@@ -140,13 +182,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Plan actions without writing")
     args = parser.parse_args(argv)
 
-    report = install_to_targets(
-        source_root=args.source,
-        targets=args.target,
-        backup_root=args.backup_dir,
-        remove_legacy=args.remove_legacy,
-        dry_run=args.dry_run,
-    )
+    try:
+        report = install_to_targets(
+            source_root=args.source,
+            targets=args.target,
+            backup_root=args.backup_dir,
+            remove_legacy=args.remove_legacy,
+            dry_run=args.dry_run,
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
     print(
         f"INSTALL {'DRY-RUN' if args.dry_run else 'OK'}: "
         f"{len(report['linked'])} symlinks, "

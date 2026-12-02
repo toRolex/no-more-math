@@ -31,6 +31,11 @@ BUNDLED_PROMPTS: tuple[tuple[str, str, str], ...] = (
         "skills/create-lean-verifier/references/statement-auditor.md",
         "statement-auditor",
     ),
+    (
+        "agents/statement-auditor.md",
+        "skills/maintain-lean-verifier/references/statement-auditor.md",
+        "statement-auditor",
+    ),
 )
 
 FRONTMATTER_RE = re.compile(r"\A---\s*\n.*?\n---\s*\n+", re.S)

@@ -1,13 +1,14 @@
 """Single high-level black-box verification seam for no-more-math.
 
 Validates:
-1. Package & cross-package contracts (22 skills, 2 agents, frontmatter, zero drift,
-   link integrity, package boundaries, optional fleet collision check).
+1. Package & cross-package contracts (22 skills, 2 agents, strict frontmatter, zero drift,
+   inline + reference link integrity, package boundaries, optional fleet collision check).
 2. Routing & documentation consistency (17 playbooks, 11 math principles,
    22 Not-shipped-here pstack skills, 8 global pstack principles, forbidden model guard).
-3. Symlink installation & preservation contracts in an isolated temp workspace,
-   plus optional read-only verification of real installed targets.
-4. Built-in negative-case calibration proving the validator fails red on injected faults.
+3. Symlink installation, safety guards, backup & preservation contracts in an isolated
+   temp workspace, plus optional read-only verification of real installed targets.
+4. Built-in negative-case calibration (7 cases) asserting each injected fault triggers
+   its specific expected error.
 """
 
 from __future__ import annotations
@@ -127,23 +128,35 @@ FORBIDDEN_MODEL_SLUGS: tuple[str, ...] = (
 )
 
 FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
-MARKDOWN_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+FRONTMATTER_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+\s*:\s*(.*)$")
+INLINE_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+REF_LINK_DEF_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?([^>\s]+)>?", re.M)
 CODE_FENCE_RE = re.compile(r"```.*?```", re.S)
+ROLE_ASSIGNMENT_RE = re.compile(r"^\s*[A-Za-z0-9_,/\- ]+\s*:\s*.+$")
 
 
-def parse_frontmatter(text: str) -> dict[str, str] | None:
-    """Parse flat YAML key: value frontmatter from a SKILL.md document."""
+def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, str | None]:
+    """Parse and strictly validate flat YAML frontmatter from a SKILL.md document."""
     match = FRONTMATTER_RE.match(text)
     if not match:
-        return None
+        return None, "missing or unclosed YAML frontmatter block"
     fields: dict[str, str] = {}
-    for raw_line in match.group(1).splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or ":" not in line:
+    for lineno, raw_line in enumerate(match.group(1).splitlines(), start=2):
+        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
             continue
-        key, val = line.split(":", 1)
-        fields[key.strip()] = val.strip().strip('"').strip("'")
-    return fields
+        if raw_line[0].isspace():
+            return None, f"unsupported indented/nested YAML line at line {lineno}"
+        key_match = FRONTMATTER_KEY_RE.match(raw_line)
+        if not key_match:
+            return None, f"malformed YAML frontmatter entry at line {lineno}: {raw_line!r}"
+        key, val = raw_line.split(":", 1)
+        val_clean = val.strip()
+        if (val_clean.startswith('"') and not val_clean.endswith('"')) or (
+            val_clean.startswith("'") and not val_clean.endswith("'")
+        ):
+            return None, f"unclosed quote in frontmatter key {key.strip()!r} at line {lineno}"
+        fields[key.strip()] = val_clean.strip('"').strip("'")
+    return fields, None
 
 
 def strip_code_fences(text: str) -> str:
@@ -151,11 +164,12 @@ def strip_code_fences(text: str) -> str:
 
 
 def check_links(root: Path, md_file: Path, boundary: Path | None = None) -> list[str]:
-    """Check that all relative Markdown links exist and stay within boundary if given."""
+    """Check inline and reference-style relative Markdown links stay valid and inside boundary."""
     errors: list[str] = []
     content = strip_code_fences(md_file.read_text(encoding="utf-8"))
-    for match in MARKDOWN_LINK_RE.finditer(content):
-        target = match.group(1).strip()
+    targets = [m.group(1).strip() for m in INLINE_LINK_RE.finditer(content)]
+    targets.extend(m.group(1).strip() for m in REF_LINK_DEF_RE.finditer(content))
+    for target in targets:
         if not target or re.match(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#|//)", target):
             continue
         target_path_str = target.split("#", 1)[0].split("?", 1)[0].strip()
@@ -176,24 +190,29 @@ def check_links(root: Path, md_file: Path, boundary: Path | None = None) -> list
 
 
 def check_forbidden_models_in_routing(root: Path) -> list[str]:
-    """Ensure model routing defaults/templates never assign forbidden model families."""
+    """Ensure skills and agents never assign forbidden model families as defaults or fallbacks."""
     errors: list[str] = []
-    files_to_check = [
-        root / "skills/setup-math-mode/SKILL.md",
-        root / "skills/math-mode/SKILL.md",
-    ]
-    for path in files_to_check:
-        if not path.is_file():
-            continue
+    scan_files: list[Path] = []
+    if (root / "skills").is_dir():
+        scan_files.extend(sorted((root / "skills").rglob("*.md")))
+    if (root / "agents").is_dir():
+        scan_files.extend(sorted((root / "agents").rglob("*.md")))
+
+    for path in scan_files:
         for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             lower = line.lower()
-            # Allow lines explicitly documenting prohibition/ban policy
-            if any(marker in lower for marker in ("禁用", "禁止", "forbid", "disallowed", "never", "不得")):
+            is_role_assignment = bool(ROLE_ASSIGNMENT_RE.match(line)) and not line.lstrip().startswith(
+                ("#", "-", "*", ">")
+            )
+            has_ban_marker = any(
+                marker in lower for marker in ("禁用", "禁止", "forbid", "disallowed", "never", "不得", "严禁")
+            )
+            if has_ban_marker and not is_role_assignment:
                 continue
             for slug in FORBIDDEN_MODEL_SLUGS:
                 if re.search(rf"\b{re.escape(slug)}\b", lower):
                     errors.append(
-                        f"Forbidden model family '{slug}' referenced outside ban policy at "
+                        f"Forbidden model family '{slug}' referenced in routing/prompt at "
                         f"{path.relative_to(root)}:{idx}"
                     )
     return errors
@@ -225,7 +244,7 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
             errors.append(f"Missing canonical agent prompt: {agent_rel}")
     errors.extend(sync_resources.sync_all(root, check_only=True))
 
-    # 3. Exact 22 skill directories and frontmatter
+    # 3. Exact 22 skill directories and strict frontmatter
     skills_dir = root / "skills"
     if not skills_dir.is_dir():
         errors.append("Missing skills/ directory")
@@ -248,9 +267,9 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
             errors.append(f"Missing SKILL.md for skill: {skill_name}")
             continue
         text = skill_md.read_text(encoding="utf-8")
-        fm = parse_frontmatter(text)
-        if fm is None:
-            errors.append(f"Missing YAML frontmatter in skills/{skill_name}/SKILL.md")
+        fm, fm_err = parse_frontmatter(text)
+        if fm_err or fm is None:
+            errors.append(f"Invalid YAML frontmatter in skills/{skill_name}/SKILL.md: {fm_err}")
             continue
         if fm.get("name") != skill_name:
             errors.append(
@@ -263,7 +282,6 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
                 f"Principle skill skills/{skill_name}/SKILL.md must set disable-model-invocation: true"
             )
 
-        # Link boundary check for every markdown file inside each skill package
         for md_file in sorted(skill_dir.rglob("*.md")):
             errors.extend(check_links(root, md_file, boundary=skill_dir))
 
@@ -348,7 +366,7 @@ def verify_installed_targets(
     targets: list[Path],
     expected_preserved: list[str] | None = None,
 ) -> list[str]:
-    """Read-only verification of installed symlinks and preserved local skills."""
+    """Read-only verification of direct absolute symlinks and preserved local skills."""
     source_root = source_root.resolve()
     errors: list[str] = []
     for target_dir in targets:
@@ -361,9 +379,16 @@ def verify_installed_targets(
             if not link_path.is_symlink():
                 errors.append(f"Not a symlink: {link_path}")
                 continue
-            if Path(os.path.realpath(link_path)) != expected:
+            raw_target = Path(os.readlink(link_path))
+            if not raw_target.is_absolute():
                 errors.append(
-                    f"Wrong symlink target at {link_path}: got {os.path.realpath(link_path)}, expected {expected}"
+                    f"Relative symlink forbidden at {link_path}: raw target {raw_target}"
+                )
+                continue
+            if raw_target != expected or Path(os.path.realpath(link_path)) != expected:
+                errors.append(
+                    f"Wrong symlink target at {link_path}: raw={raw_target}, "
+                    f"real={os.path.realpath(link_path)}, expected={expected}"
                 )
         for entry in target_dir.iterdir():
             if entry.is_symlink() and not entry.exists():
@@ -381,18 +406,22 @@ def verify_installed_targets(
 
 
 def run_isolated_install_test(root: Path) -> list[str]:
-    """Test symlink installation, backup, legacy removal, and preservation in a temp dir."""
+    """Test symlink installation, safety guards, chained-link rewrite, backup & preservation."""
     errors: list[str] = []
     with tempfile.TemporaryDirectory(prefix="no-more-math-install-test-") as tmp:
         tmp_path = Path(tmp)
         target_a = tmp_path / "workspace/.agents/skills"
         target_b = tmp_path / "repo-b/.agents/skills"
+        target_c = tmp_path / "workspace/.claude/skills"
         backup_dir = tmp_path / "backup"
 
-        # Seed legacy math-mode copy, unrelated local verify-* skill, and legacy checker
+        # Seed legacy math-mode copy, chained relative symlink, local verify-* skill, and legacy checker
         legacy_copy = target_b / "math-mode"
         legacy_copy.mkdir(parents=True)
         (legacy_copy / "SKILL.md").write_text("legacy", encoding="utf-8")
+
+        target_c.mkdir(parents=True)
+        os.symlink("../../.agents/skills/math-mode", target_c / "math-mode")
 
         preserved_skill = target_b / "verify-certificate-graph"
         preserved_skill.mkdir(parents=True)
@@ -402,16 +431,35 @@ def run_isolated_install_test(root: Path) -> list[str]:
         legacy_checker.parent.mkdir(parents=True)
         legacy_checker.write_text("# old checker", encoding="utf-8")
 
+        # Safety guard 1: refuse replacing existing entries without --backup-dir
+        try:
+            install_symlinks.install_to_targets(
+                source_root=root, targets=[target_b], backup_root=None
+            )
+            errors.append("install_symlinks failed to block replacement without --backup-dir")
+        except ValueError:
+            pass
+
+        # Safety guard 2: refuse installing into canonical source skills/
+        try:
+            install_symlinks.install_to_targets(
+                source_root=root, targets=[root / "skills"], backup_root=backup_dir
+            )
+            errors.append("install_symlinks failed to block target inside source skills/")
+        except ValueError:
+            pass
+
+        # Normal install + chained relative symlink rewrite
         install_symlinks.install_to_targets(
             source_root=root,
-            targets=[target_a, target_b],
+            targets=[target_a, target_b, target_c],
             backup_root=backup_dir,
             remove_legacy=[legacy_checker],
         )
-        # Run a second time to assert idempotency
+        # Idempotent second run
         install_symlinks.install_to_targets(
             source_root=root,
-            targets=[target_a, target_b],
+            targets=[target_a, target_b, target_c],
             backup_root=backup_dir,
             remove_legacy=[legacy_checker],
         )
@@ -419,62 +467,78 @@ def run_isolated_install_test(root: Path) -> list[str]:
         errors.extend(
             verify_installed_targets(
                 root,
-                [target_a, target_b],
+                [target_a, target_b, target_c],
                 expected_preserved=[f"{target_b}:verify-certificate-graph"],
             )
         )
         if legacy_checker.exists():
             errors.append("Legacy checker was not removed in isolated install test")
-        backed_legacy = backup_dir / str(legacy_checker.resolve()).lstrip("/")
-        if not backed_legacy.is_file():
-            # legacy_checker already removed, compute relative from path string
-            alt_backed = backup_dir / str(legacy_checker).lstrip("/")
-            if not alt_backed.is_file():
-                errors.append("Legacy checker backup missing in isolated install test")
+
+        backed_legacy_skill = backup_dir / str(Path(os.path.abspath(str(legacy_copy)))).lstrip("/") / "SKILL.md"
+        if not backed_legacy_skill.is_file():
+            errors.append("Replaced legacy math-mode skill backup missing in isolated install test")
+
+        backed_checker = backup_dir / str(Path(os.path.abspath(str(legacy_checker)))).lstrip("/")
+        if not backed_checker.is_file():
+            errors.append("Legacy checker backup missing in isolated install test")
     return errors
 
 
 def run_negative_calibration(root: Path) -> list[str]:
-    """Prove the validator catches real faults by injecting corrupted copies in temp dirs."""
+    """Prove the validator catches all 7 fault classes with exact expected diagnostics."""
     errors: list[str] = []
 
-    def expect_failure(case_name: str, mutate_fn) -> None:
+    def expect_failure(case_name: str, expected_substr: str, mutate_fn, use_fleet: bool = False) -> None:
         with tempfile.TemporaryDirectory(prefix=f"no-more-math-neg-{case_name}-") as tmp:
-            clone = Path(tmp) / "repo"
+            tmp_path = Path(tmp)
+            clone = tmp_path / "repo"
             shutil.copytree(
                 root,
                 clone,
                 ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".venv"),
             )
+            fleet_file: Path | None = None
+            if use_fleet:
+                fleet_file = tmp_path / "presets.json"
+                fleet_file.write_text(
+                    json.dumps({"skills": {"blueprint": {}}}), encoding="utf-8"
+                )
             mutate_fn(clone)
-            found = validate_repo(clone, fleet_presets=None)
-            if not found:
-                errors.append(f"Negative calibration FAILED (missed injected fault): {case_name}")
+            found = validate_repo(clone, fleet_presets=fleet_file)
+            if not any(expected_substr in err for err in found):
+                errors.append(
+                    f"Negative calibration FAILED ({case_name}): expected error containing "
+                    f"{expected_substr!r}, got {found!r}"
+                )
 
     expect_failure(
         "drifted-bundled-prompt",
+        "Stale bundled copy",
         lambda r: (r / "skills/math-mode/references/math-agent.md").write_text(
             "drifted\n", encoding="utf-8"
         ),
     )
     expect_failure(
         "broken-link",
+        "Broken link",
         lambda r: (r / "skills/math-mode/SKILL.md").write_text(
             (r / "skills/math-mode/SKILL.md").read_text(encoding="utf-8")
-            + "\n[broken](playbooks/does-not-exist.md)\n",
+            + "\n[broken][ref]\n\n[ref]: playbooks/does-not-exist.md\n",
             encoding="utf-8",
         ),
     )
     expect_failure(
         "package-boundary-escape",
+        "Link escapes package boundary",
         lambda r: (r / "skills/math-mode/SKILL.md").write_text(
             (r / "skills/math-mode/SKILL.md").read_text(encoding="utf-8")
-            + "\n[escape](../../README.md)\n",
+            + "\n[escape]: ../../README.md\n",
             encoding="utf-8",
         ),
     )
     expect_failure(
         "principle-missing-disable-model-invocation",
+        "must set disable-model-invocation: true",
         lambda r: (r / "skills/principle-statement-fidelity/SKILL.md").write_text(
             "---\nname: principle-statement-fidelity\ndescription: test\n---\n# Test\n",
             encoding="utf-8",
@@ -482,11 +546,23 @@ def run_negative_calibration(root: Path) -> list[str]:
     )
     expect_failure(
         "forbidden-model-in-routing",
+        "Forbidden model family",
         lambda r: (r / "skills/setup-math-mode/SKILL.md").write_text(
             (r / "skills/setup-math-mode/SKILL.md").read_text(encoding="utf-8")
-            + "\nrefute reviewers: deepseek-r1\n",
+            + "\nrefute reviewers: deepseek-r1  # 禁用测试\n",
             encoding="utf-8",
         ),
+    )
+    expect_failure(
+        "missing-required-skill",
+        "Missing skill directories",
+        lambda r: shutil.rmtree(r / "skills/refute"),
+    )
+    expect_failure(
+        "fleet-name-collision",
+        "Skill name collision with fleet presets",
+        lambda _r: None,
+        use_fleet=True,
     )
     return errors
 
@@ -524,7 +600,9 @@ def main(argv: list[str] | None = None) -> int:
     fleet_path = args.fleet_presets if args.fleet_presets.is_file() else None
     errors = validate_repo(root, fleet_presets=fleet_path)
 
+    ran_self_tests = False
     if not errors and not args.skip_self_tests:
+        ran_self_tests = True
         errors.extend(run_isolated_install_test(root))
         errors.extend(run_negative_calibration(root))
 
@@ -539,10 +617,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
+    self_test_msg = (
+        "isolated install & 7 negative calibrations passed"
+        if ran_self_tests
+        else "self-tests skipped"
+    )
     print(
         f"PASS: {len(ALL_SKILLS)} skills, {len(PLAYBOOKS)} playbooks, "
         f"{len(CANONICAL_AGENTS)} agents, {len(NOT_SHIPPED_PSTACK_SKILLS)} pstack hooks, "
-        f"isolated install & 5 negative calibrations passed."
+        f"{self_test_msg}."
     )
     return 0
 
