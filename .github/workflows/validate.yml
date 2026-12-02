@@ -1,0 +1,41 @@
+name: Validate no-more-math
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "skills/**"
+      - "agents/**"
+      - "docs/**"
+      - "scripts/**"
+      - "README.md"
+      - "GLOSSARY.md"
+      - "pyproject.toml"
+      - ".github/workflows/validate.yml"
+  pull_request:
+    paths:
+      - "skills/**"
+      - "agents/**"
+      - "docs/**"
+      - "scripts/**"
+      - "README.md"
+      - "GLOSSARY.md"
+      - "pyproject.toml"
+      - ".github/workflows/validate.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check portable prompt resources freshness
+        run: uv run python scripts/sync_resources.py --check
+
+      - name: Run black-box suite distribution and negative-case validation
+        run: uv run python scripts/validate_suite.py
