@@ -198,6 +198,10 @@ def install_to_targets(
                         f"Refusing overlapping --target path '{target_dir}' traversing planned symlink '{planned}'"
                     )
 
+    all_target_traversed_symlinks = {
+        link for _, _, syms in target_traces for link in syms
+    }
+
     for legacy in remove_legacy or []:
         legacy_terminals, legacy_symlinks = _trace_path(legacy)
         for view in legacy_terminals:
@@ -219,6 +223,15 @@ def install_to_targets(
                 if link == planned or planned in link.parents:
                     raise ValueError(
                         f"Refusing --remove-legacy path '{legacy}' traversing planned symlink '{planned}'"
+                    )
+        removal_roots = {_canonical_entry(legacy), Path(os.path.abspath(str(legacy)))}
+        if not legacy.is_symlink():
+            removal_roots.update(legacy_terminals)
+        for tlink in all_target_traversed_symlinks:
+            for root_p in removal_roots:
+                if tlink == root_p or root_p in tlink.parents:
+                    raise ValueError(
+                        f"Refusing --remove-legacy path '{legacy}' removing symlink '{tlink}' required by --target"
                     )
 
     if backup_root is None:

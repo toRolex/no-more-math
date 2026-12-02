@@ -591,20 +591,43 @@ def run_isolated_install_test(root: Path) -> list[str]:
                     "install_symlinks mutated target before refusing nested --target overlap"
                 )
 
-        # Safety guard 5: refuse --target traversing a planned symlink via alias or '..' (isolated mock source, zero writes)
-        mock_source = tmp_path / "mock-source"
-        (mock_source / "skills/blueprint").mkdir(parents=True)
-        (mock_source / "skills/blueprint/SKILL.md").write_text("---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8")
-        alias_base = tmp_path / "alias-target-base"
-        alias_base.mkdir()
-        old_dest = tmp_path / "old-blueprint-dest/nested"
-        old_dest.mkdir(parents=True)
-        os.symlink(old_dest, alias_base / "blueprint")
-        alias_target = tmp_path / "alias-to-blueprint"
-        os.symlink(alias_base / "blueprint", alias_target)
-        dotdot_target = Path(f"{alias_base}/blueprint/../other")
-        alias_backup = tmp_path / "alias-backup"
-        for case_label, second_target in (("alias", alias_target), ("dotdot", dotdot_target)):
+        def _snapshot_tree(base: Path) -> list[tuple[str, str, str]]:
+            """Snapshot every filesystem entry under base without following symlinks."""
+            snap: list[tuple[str, str, str]] = []
+            for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
+                dirnames.sort()
+                filenames.sort()
+                for name in dirnames + filenames:
+                    entry = Path(dirpath) / name
+                    rel = str(entry.relative_to(base))
+                    if entry.is_symlink():
+                        snap.append((rel, "symlink", os.readlink(entry)))
+                    elif entry.is_dir():
+                        snap.append((rel, "dir", ""))
+                    else:
+                        snap.append((rel, "file", ""))
+            return sorted(snap)
+
+        # Safety guard 5: refuse --target traversing a planned symlink via alias or '..' (isolated fixture + full tree snapshot)
+        for case_label in ("alias", "dotdot"):
+            case_dir = tmp_path / f"guard5-{case_label}"
+            mock_source = case_dir / "mock-source"
+            (mock_source / "skills/blueprint").mkdir(parents=True)
+            (mock_source / "skills/blueprint/SKILL.md").write_text(
+                "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+            )
+            alias_base = case_dir / "alias-target-base"
+            alias_base.mkdir()
+            old_dest = case_dir / "old-blueprint-dest/nested"
+            old_dest.mkdir(parents=True)
+            os.symlink(old_dest, alias_base / "blueprint")
+            if case_label == "alias":
+                second_target = case_dir / "alias-to-blueprint"
+                os.symlink(alias_base / "blueprint", second_target)
+            else:
+                second_target = Path(f"{alias_base}/blueprint/../other")
+            alias_backup = case_dir / "alias-backup"
+            before_snap = _snapshot_tree(case_dir)
             blocked = False
             try:
                 install_symlinks.install_to_targets(
@@ -615,15 +638,44 @@ def run_isolated_install_test(root: Path) -> list[str]:
             except ValueError:
                 blocked = True
             if not blocked:
-                errors.append(f"install_symlinks failed to block {case_label} --target traversing planned symlink")
-            if sorted(p.name for p in alias_base.iterdir()) != ["blueprint"]:
-                errors.append(f"install_symlinks mutated alias_base during {case_label} guard")
-            if os.readlink(alias_base / "blueprint") != str(old_dest):
-                errors.append(f"install_symlinks replaced alias_base/blueprint during {case_label} guard")
-            if alias_backup.exists():
-                errors.append(f"install_symlinks created backups during {case_label} guard")
-            if sorted(p.name for p in (mock_source / "skills/blueprint").iterdir()) != ["SKILL.md"]:
-                errors.append(f"install_symlinks polluted mock_source skills/blueprint during {case_label} guard")
+                errors.append(
+                    f"install_symlinks failed to block {case_label} --target traversing planned symlink"
+                )
+            if _snapshot_tree(case_dir) != before_snap:
+                errors.append(f"install_symlinks mutated fixture tree during {case_label} guard")
+
+        # Safety guard 6: refuse --remove-legacy deleting an intermediate directory/symlink required by --target
+        guard6_dir = tmp_path / "guard6-legacy-breaks-target"
+        guard6_source = guard6_dir / "mock-source"
+        (guard6_source / "skills/blueprint").mkdir(parents=True)
+        (guard6_source / "skills/blueprint/SKILL.md").write_text(
+            "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+        )
+        old_dir = guard6_dir / "old"
+        old_dir.mkdir()
+        dest_dir = guard6_dir / "dest"
+        dest_dir.mkdir()
+        os.symlink(dest_dir, old_dir / "redirect")
+        alias_to_old = guard6_dir / "alias"
+        os.symlink(old_dir, alias_to_old)
+        guard6_backup = guard6_dir / "backup"
+        before_g6 = _snapshot_tree(guard6_dir)
+        blocked_g6 = False
+        try:
+            install_symlinks.install_to_targets(
+                source_root=guard6_source,
+                targets=[alias_to_old / "redirect"],
+                backup_root=guard6_backup,
+                remove_legacy=[old_dir],
+            )
+        except ValueError:
+            blocked_g6 = True
+        if not blocked_g6:
+            errors.append(
+                "install_symlinks failed to block --remove-legacy deleting intermediate directory required by --target"
+            )
+        if _snapshot_tree(guard6_dir) != before_g6:
+            errors.append("install_symlinks mutated fixture tree during guard6")
 
         # Shared symlink parent positive test: --target and --remove-legacy sharing a symlink parent must succeed
         shared_root_alias = tmp_path / "shared-root-alias"
