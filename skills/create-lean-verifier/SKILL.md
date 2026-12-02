@@ -1,7 +1,6 @@
 ---
 name: create-lean-verifier
-description: "Generate a project-local verify-lean-<target>/ skill enforcing full zero-sorry lake build, #print axioms whitelist, decide/native_decide audit, and blind statement review."
-disable-model-invocation: true
+description: "Create a project-local verify-lean-<target>/ Lean 4 verifier enforcing zero-sorry lake build, #print axioms whitelist, decide/native_decide audit, and blind statement review. Use for /create-lean-verifier or setting up Lean 4 theorem acceptance gates."
 ---
 
 # Create Lean Verifier
@@ -15,7 +14,7 @@ Scope boundary: use this skill for Lean 4 theorem formalizations. Use `create-ce
 1. **Pinned metadata**: lock `lean-toolchain`, Git commit, `lakefile.lean`/`lakefile.toml`, target module, manuscript source paths, and fully qualified Lean theorem names (`Namespace.TheoremName`).
 2. **Full zero-`sorry` build**: full `lake build` across target modules and transitive dependencies exits `0` with zero `sorry`, `admit`, or `sorryAx`.
 3. **`#print axioms` whitelist**: check every target theorem against `[propext, Classical.choice, Quot.sound]` (or empty); reject `sorryAx`, custom `axiom`, or unapproved axioms.
-4. **`decide` vs `native_decide` trust boundary**: inspect `#print axioms` and source for `native_decide`, `Lean.ofReduceBool`, and `Lean.trustCompiler`. Reject unapproved `native_decide` for pure kernel claims; disclose approved exceptions explicitly as extended trust boundary.
+4. **`decide` vs `native_decide` trust boundary**: inspect `#print axioms` and source for `native_decide`, `Lean.ofReduceBool`, and `Lean.trustCompiler`. Per `principle-tier-the-claim`, any `native_decide` / `Lean.ofReduceBool` disqualifies pure `Lean Kernel`; report approved exceptions separately as `Extended trust boundary (native_decide)`.
 5. **Blind statement audit**: invoke bundled [statement-auditor](references/statement-auditor.md) in **Mode 2** in an isolated read-only subagent, passing only its allowed contract inputs (verbatim prose statement, final Lean signature + transitive custom definitions, `lake build`, `#print axioms`, and `decide`/`native_decide` summary; zero proof tactics or rationale).
 6. **Sync record**: record covered manuscript paths, Lean files, and passing `sync_commit` in the generated `SKILL.md`.
 

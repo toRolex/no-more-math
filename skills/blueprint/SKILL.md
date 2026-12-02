@@ -1,7 +1,6 @@
 ---
 name: blueprint
-description: Design a Tao-style proof blueprint and acyclic lemma dependency DAG with crisp interfaces and falsification checkpoints before writing algebra or Lean tactics.
-disable-model-invocation: true
+description: "Blueprint DAG decomposition for complex mathematical proofs. Use for /blueprint, decomposing a multi-lemma theorem before algebra or Lean tactics, or mapping lemma dependencies and falsification checkpoints."
 ---
 
 # Blueprint

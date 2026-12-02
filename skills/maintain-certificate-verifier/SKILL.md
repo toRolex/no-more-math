@@ -1,7 +1,6 @@
 ---
 name: maintain-certificate-verifier
-description: Sync a project-local verify-<claim>/ computational verifier after claim, parameter, or generator changes, distinguishing verifier drift from claim failure.
-disable-model-invocation: true
+description: "Maintain a project-local verify-<claim>/ computational verifier after claims, parameters, or scripts change, separating verifier drift from claim failure. Use for /maintain-certificate-verifier or re-syncing computational certificates."
 ---
 
 # Maintain Certificate Verifier
@@ -36,6 +35,6 @@ Edit only `<skills>/verify-<claim>/` (its `SKILL.md`, replay scripts, and calibr
 5. **Dual-calibrate and decide.**
    - Run positive replay (including `python -O`). If a faithful verifier fails on the real witness, classify `claim-failed` with failing object ID, expected condition, and measured value, and recommend `/lemma-blast-radius`.
    - After positive passes, run the syntactically valid, mathematically wrong negative case and confirm failure at the exact math check, then clean temp artifacts.
-6. **Advance `sync_commit` only on `in-sync` or `updated`.** Update covered files and `sync_commit`, then execute the updated `SKILL.md` replay command cold.
+6. **Cold-verify before advancing `sync_commit` (only on `in-sync` or `updated`).** Update covered files and `SKILL.md` (holding `sync_commit`), run the updated `SKILL.md` replay command cold to confirm it passes, and only then advance `sync_commit` to the verified commit.
 
 **Reply:** outcome (`Verifier drift` vs `Claim failure` stated plainly), commit range audited, verifier edits with reasons, positive (`-O`) and negative calibration outputs, `sync_commit` status, and any `External, unverified locally` or `lemma-blast-radius` follow-up.

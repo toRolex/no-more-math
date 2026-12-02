@@ -1,7 +1,6 @@
 ---
 name: falsify-first
-description: Probe a conjecture or key lemma with cheap boundary, small-case, adversarial, and exact/SMT searches to find counterexamples before investing in a proof.
-disable-model-invocation: true
+description: "Falsify-first counterexample search before long proofs. Use for /falsify-first, probing a conjecture or bottleneck lemma on small/boundary/degenerate cases, or running exact/SMT refutation sweeps."
 ---
 
 # Falsify First

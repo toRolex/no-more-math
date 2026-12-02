@@ -162,6 +162,23 @@ def install_to_targets(
                         f"Refusing overlapping --remove-legacy path '{legacy}' with planned symlink '{planned}'"
                     )
 
+    if backup_root is None:
+        for target_dir in targets:
+            for skill_src in skills:
+                link_path = target_dir / skill_src.name
+                expected_target = skill_src.resolve()
+                if _is_direct_absolute_link(link_path, expected_target):
+                    continue
+                if link_path.is_symlink() or link_path.exists():
+                    raise ValueError(
+                        f"Refusing to replace existing entry without --backup-dir: {link_path}"
+                    )
+        for legacy in remove_legacy or []:
+            if legacy.exists() or legacy.is_symlink():
+                raise ValueError(
+                    f"Refusing to remove legacy entry without --backup-dir: {legacy}"
+                )
+
     report: dict[str, list[str]] = {"linked": [], "backed_up": [], "removed_legacy": []}
 
     for target_dir in targets:

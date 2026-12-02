@@ -1,7 +1,6 @@
 ---
 name: lemma-blast-radius
-description: Trace real logical dependents of a modified or broken shared lemma, assumption, notation, or certificate interface and define the Minimal Rollback boundary.
-disable-model-invocation: true
+description: "Minimal Rollback and downstream dependency tracing after a shared lemma, premise, notation, or certificate interface changes. Use for /lemma-blast-radius or auditing what a lemma edit or refutation breaks."
 ---
 
 # Lemma Blast Radius

@@ -5,13 +5,9 @@ description: Configure no-more-math per-role model routing and reasoning budget 
 
 # Setup Math Mode
 
-Write the user's dedicated mathematical model settings file (separate from `pstack-models.md`), one role per line:
+Write the user's dedicated mathematical model settings file (separate from `pstack-models.md`), using the exact harness paths and 7 role keys defined in `math-mode` Harness: Cursor `~/.cursor/rules/math-models.mdc` (always-applied rule, with YAML frontmatter), Claude Code `~/.claude/rules/math-models.md`, others `~/.agents/math-models.md`.
 
-- **Cursor**: `~/.cursor/rules/math-models.mdc` (always-applied rule, with YAML frontmatter)
-- **Claude Code**: `~/.claude/rules/math-models.md` (always-loaded rule)
-- **Codex, Pi, OpenCode, Antigravity, and others**: `~/.agents/math-models.md`
-
-"The settings file" below refers to the active harness's path above.
+"The settings file" below refers to the active harness's path above. Omitting a role line falls back to the active harness's compliant default per `math-mode` Subagents (`refute reviewers` always requires at least two distinct permitted model families).
 
 ## Pre-write safety gate
 
@@ -44,7 +40,7 @@ alwaysApply: true
 ---
 # no-more-math model configuration. One line per role; comma-separated values are model lists.
 # Separate from software-engineering pstack-models.md; honor ~/.agents/model-availability.md caps and bans.
-# `inherit-parent` / `auto` inherits the parent model; delete a line to fall back to skill defaults.
+# `inherit-parent` / `auto` inherits the parent model; delete a line to fall back to the active harness's compliant default per math-mode Subagents.
 # budget: dynamic (default medium)
 # refute reviewers must span at least two distinct model families.
 

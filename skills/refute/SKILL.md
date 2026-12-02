@@ -1,7 +1,6 @@
 ---
 name: refute
-description: Run cross-family adversarial review on pinned mathematical proofs or counterexamples, keeping only verified counterexamples or exact logical breakpoints.
-disable-model-invocation: true
+description: "Cross-family adversarial review of pinned mathematical proofs or counterexamples. Use for /refute, adversarial proof audit, hunting counterexamples or exact logical breakpoints, or separating Disproved from Unclosed."
 ---
 
 # Refute

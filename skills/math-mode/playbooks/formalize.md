@@ -7,8 +7,8 @@
 3. **Run the Lean verifier gate**: invoke `create-lean-verifier` (first time) or `maintain-lean-verifier` (updates) to enforce:
    - full `lake build` with zero `sorry`, `admit`, or `sorryAx`;
    - `#print axioms <FullTheoremName>` restricted to `[propext, Classical.choice, Quot.sound]`;
-   - explicit `decide` vs `native_decide` trust-boundary audit (`native_decide` / `Lean.ofReduceBool` disqualifies pure kernel claims unless explicitly approved and disclosed);
-   - **Mode 2** blind audit via [../references/statement-auditor.md](../references/statement-auditor.md) on the final merged signature plus build and axiom outputs (`principle-kernel-over-prose`, `principle-falsifiable-verifier`).
+   - explicit `decide` vs `native_decide` trust-boundary audit (per `principle-tier-the-claim`, any `native_decide` / `Lean.ofReduceBool` disqualifies pure `Lean Kernel`; report approved exceptions separately as extended trust boundary);
+   - **Mode 2** blind audit via [../references/statement-auditor.md](../references/statement-auditor.md), passing its complete Lean Mode 2 input contract (verbatim problem, final merged signature plus all transitive custom definitions, `lake build` status, `#print axioms`, and `decide`/`native_decide` usage summary; zero proof tactics) (`principle-kernel-over-prose`, `principle-falsifiable-verifier`).
 4. **Sync prose and code**: if formalization changed any premise or lemma, run `lemma-blast-radius` to sync prose and code, and record the verified commit SHA and `lean-toolchain`.
 
 **Reply:** Lean theorem paths and signatures, `lake build` and `#print axioms` outputs, `decide`/`native_decide` audit, Mode 2 blind audit verdict, commit SHA and toolchain, and earned Claim Tier (`Lean Kernel` only on clean pass; downgrade with remaining obligations otherwise).

@@ -523,14 +523,20 @@ def run_isolated_install_test(root: Path) -> list[str]:
         legacy_checker.parent.mkdir(parents=True)
         legacy_checker.write_text("# old checker", encoding="utf-8")
 
-        # Safety guard 1: refuse replacing existing entries without --backup-dir
+        # Safety guard 1: refuse replacing existing entries without --backup-dir (zero partial writes)
+        before_entries = sorted(p.name for p in target_b.iterdir())
         try:
             install_symlinks.install_to_targets(
                 source_root=root, targets=[target_b], backup_root=None
             )
             errors.append("install_symlinks failed to block replacement without --backup-dir")
         except ValueError:
-            pass
+            after_entries = sorted(p.name for p in target_b.iterdir())
+            if after_entries != before_entries:
+                errors.append(
+                    f"install_symlinks mutated target before refusing missing --backup-dir: "
+                    f"before={before_entries}, after={after_entries}"
+                )
 
         # Safety guard 2: refuse installing into canonical source skills/
         try:

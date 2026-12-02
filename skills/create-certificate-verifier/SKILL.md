@@ -1,7 +1,6 @@
 ---
 name: create-certificate-verifier
-description: Generate a project-local verify-<claim>/ skill that independently replays computational mathematical certificates from raw parameters with dual calibration.
-disable-model-invocation: true
+description: "Create a project-local verify-<claim>/ computational certificate verifier that rebuilds objects from raw parameters with dual calibration. Use for /create-certificate-verifier or certifying finite sweeps, combinatorial witnesses, or exact algebraic calculations."
 ---
 
 # Create Certificate Verifier

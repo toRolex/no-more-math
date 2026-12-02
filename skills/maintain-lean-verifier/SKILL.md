@@ -1,7 +1,6 @@
 ---
 name: maintain-lean-verifier
-description: Sync a project-local verify-lean-<target>/ skill after manuscript, lemma, or Lean changes, separating proof/API drift from silent statement weakening.
-disable-model-invocation: true
+description: "Maintain a project-local verify-lean-<target>/ Lean 4 verifier after manuscript, lemma, or Lean edits, separating proof/API drift from silent statement weakening. Use for /maintain-lean-verifier or re-syncing Lean 4 acceptance gates."
 ---
 
 # Maintain Lean Verifier
@@ -31,6 +30,6 @@ Edit only `<skills>/verify-lean-<target>/` and its scripts. Never alter manuscri
    - **Mandatory** whenever manuscript theorems/definitions changed OR target Lean signatures or any transitive custom definition affecting statement semantics changed. Pass only Mode 2 contract inputs (zero proof body or commit rationale).
    - **Narrow exemption**: skip only when manuscript prose has zero diff AND target Lean signatures plus all transitive semantic definitions are verified verbatim zero-diff (pure tactic edits); record "signature and transitive definitions zero-diff" explicitly. If uncertain about transitive definitions, run the blind audit. Kernel gates in step 3 always run.
 5. **Classify failures and trace impact.** On semantic drift, unauthorized axioms/trust expansion, or build failure, return `semantic-drift-or-broken` with before/after signatures, audit findings, or compiler errors, hold `sync_commit`, and suggest `/lemma-blast-radius` if a shared lemma or definition changed.
-6. **Sync and cold-verify (only on `in-sync` or `updated`).** Update `lean-toolchain`, covered files, theorem names, and `sync_commit` in `SKILL.md`; if the check script changed, rerun negative calibration (`sorry` or extra axiom) and clean temp edits; execute the updated gate command cold.
+6. **Cold-verify before advancing `sync_commit` (only on `in-sync` or `updated`).** Update `lean-toolchain`, covered files, and theorem names in `SKILL.md` (holding `sync_commit`); if the check script changed, rerun negative calibration (`sorry` or extra axiom) and clean temp edits; execute the updated gate command cold, and advance `sync_commit` only after cold replay succeeds.
 
 **Reply:** outcome, two-sided diff summary (`Proof/API drift` vs `Silent statement weakening`), kernel gate outputs (`lake build`, `#print axioms`, `decide`/`native_decide`), blind-audit status and verdict, `sync_commit` status, and any `lemma-blast-radius` follow-up.
