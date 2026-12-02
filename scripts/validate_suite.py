@@ -591,46 +591,59 @@ def run_isolated_install_test(root: Path) -> list[str]:
                     "install_symlinks mutated target before refusing nested --target overlap"
                 )
 
-        # Safety guard 5: refuse a second --target aliasing a symlink to be replaced (even with --backup-dir, zero writes)
+        # Safety guard 5: refuse --target traversing a planned symlink via alias or '..' (isolated mock source, zero writes)
+        mock_source = tmp_path / "mock-source"
+        (mock_source / "skills/blueprint").mkdir(parents=True)
+        (mock_source / "skills/blueprint/SKILL.md").write_text("---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8")
         alias_base = tmp_path / "alias-target-base"
         alias_base.mkdir()
-        old_dest = tmp_path / "old-blueprint-dest"
-        old_dest.mkdir()
+        old_dest = tmp_path / "old-blueprint-dest/nested"
+        old_dest.mkdir(parents=True)
         os.symlink(old_dest, alias_base / "blueprint")
         alias_target = tmp_path / "alias-to-blueprint"
         os.symlink(alias_base / "blueprint", alias_target)
+        dotdot_target = Path(f"{alias_base}/blueprint/../other")
         alias_backup = tmp_path / "alias-backup"
-        canonical_blueprint_before = sorted(p.name for p in (root / "skills/blueprint").iterdir())
-        try:
-            install_symlinks.install_to_targets(
-                source_root=root,
-                targets=[alias_base, alias_target],
-                backup_root=alias_backup,
-            )
-            errors.append("install_symlinks failed to block --target aliasing a planned symlink")
-        except ValueError:
+        for case_label, second_target in (("alias", alias_target), ("dotdot", dotdot_target)):
+            blocked = False
+            try:
+                install_symlinks.install_to_targets(
+                    source_root=mock_source,
+                    targets=[alias_base, second_target],
+                    backup_root=alias_backup,
+                )
+            except ValueError:
+                blocked = True
+            if not blocked:
+                errors.append(f"install_symlinks failed to block {case_label} --target traversing planned symlink")
             if sorted(p.name for p in alias_base.iterdir()) != ["blueprint"]:
-                errors.append("install_symlinks mutated alias_base before refusing aliased --target")
+                errors.append(f"install_symlinks mutated alias_base during {case_label} guard")
             if os.readlink(alias_base / "blueprint") != str(old_dest):
-                errors.append("install_symlinks replaced alias_base/blueprint before refusing")
+                errors.append(f"install_symlinks replaced alias_base/blueprint during {case_label} guard")
             if alias_backup.exists():
-                errors.append("install_symlinks created backups before refusing aliased --target")
-            if sorted(p.name for p in (root / "skills/blueprint").iterdir()) != canonical_blueprint_before:
-                errors.append("install_symlinks polluted canonical skills/blueprint via aliased --target")
+                errors.append(f"install_symlinks created backups during {case_label} guard")
+            if sorted(p.name for p in (mock_source / "skills/blueprint").iterdir()) != ["SKILL.md"]:
+                errors.append(f"install_symlinks polluted mock_source skills/blueprint during {case_label} guard")
+
+        # Shared symlink parent positive test: --target and --remove-legacy sharing a symlink parent must succeed
+        shared_root_alias = tmp_path / "shared-root-alias"
+        os.symlink(tmp_path / "repo-b", shared_root_alias)
+        target_b_via_alias = shared_root_alias / ".agents/skills"
+        legacy_via_shared_parent = shared_root_alias / "tools/check_math_mode.py"
 
         # Normal install + chained relative symlink rewrite
         install_symlinks.install_to_targets(
             source_root=root,
-            targets=[target_a, target_b, target_c],
+            targets=[target_a, target_b_via_alias, target_c],
             backup_root=backup_dir,
-            remove_legacy=[legacy_checker],
+            remove_legacy=[legacy_via_shared_parent],
         )
         # Idempotent second run
         install_symlinks.install_to_targets(
             source_root=root,
-            targets=[target_a, target_b, target_c],
+            targets=[target_a, target_b_via_alias, target_c],
             backup_root=backup_dir,
-            remove_legacy=[legacy_checker],
+            remove_legacy=[legacy_via_shared_parent],
         )
 
         errors.extend(
@@ -643,11 +656,13 @@ def run_isolated_install_test(root: Path) -> list[str]:
         if legacy_checker.exists():
             errors.append("Legacy checker was not removed in isolated install test")
 
-        backed_legacy_skill = backup_dir / str(Path(os.path.abspath(str(legacy_copy)))).lstrip("/") / "SKILL.md"
+        backed_legacy_skill = (
+            backup_dir / str(Path(os.path.abspath(str(target_b_via_alias / "math-mode")))).lstrip("/") / "SKILL.md"
+        )
         if not backed_legacy_skill.is_file():
             errors.append("Replaced legacy math-mode skill backup missing in isolated install test")
 
-        backed_checker = backup_dir / str(Path(os.path.abspath(str(legacy_checker)))).lstrip("/")
+        backed_checker = backup_dir / str(Path(os.path.abspath(str(legacy_via_shared_parent)))).lstrip("/")
         if not backed_checker.is_file():
             errors.append("Legacy checker backup missing in isolated install test")
     return errors

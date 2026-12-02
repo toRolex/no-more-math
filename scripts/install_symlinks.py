@@ -107,37 +107,47 @@ def _canonical_entry(path: Path) -> Path:
     return abs_p.parent.resolve() / abs_p.name
 
 
-def _walk_symlink_chain(path: Path, max_links: int = 40) -> set[Path]:
-    """Return every symlink traversed while resolving path, plus its terminal representations."""
-    visited: set[Path] = set()
-    abs_path = Path(os.path.abspath(str(path)))
-    visited.add(abs_path)
-    visited.add(_canonical_entry(abs_path))
-    visited.add(abs_path.resolve())
+def _trace_path(path: Path, max_links: int = 40) -> tuple[set[Path], set[Path]]:
+    """Trace path in POSIX component order without collapsing '..' before symlink expansion.
 
-    def _expand(current: Path, remaining_links: int) -> None:
-        cur = Path(current.anchor or "/")
-        for idx, part in enumerate(current.parts):
-            if idx == 0 and part == current.anchor:
-                continue
-            cur = Path(os.path.normpath(str(cur / part)))
-            if cur.is_symlink():
-                visited.add(cur)
-                if remaining_links <= 0:
-                    raise ValueError(f"Symlink resolution depth exceeded for path: {path}")
-                raw = Path(os.readlink(cur))
-                target = raw if raw.is_absolute() else (cur.parent / raw)
-                rest = current.parts[idx + 1 :]
-                next_path = Path(os.path.normpath(str(target.joinpath(*rest)))) if rest else Path(
-                    os.path.normpath(str(target))
-                )
-                visited.add(Path(os.path.normpath(str(target))))
-                _expand(next_path, remaining_links - 1)
-                return
-        visited.add(cur)
+    Returns (terminal_views, traversed_symlinks) so preflight can check terminal overlap
+    independently from intermediate symlinks that planned writes would replace.
+    """
+    from collections import deque
 
-    _expand(abs_path, max_links)
-    return visited
+    raw_str = str(path)
+    full_str = raw_str if os.path.isabs(raw_str) else os.path.join(os.getcwd(), raw_str)
+    queue: deque[str] = deque(p for p in full_str.split("/") if p)
+    cur = Path("/")
+    traversed_symlinks: set[Path] = set()
+    remaining_links = max_links
+
+    while queue:
+        part = queue.popleft()
+        if part in ("", "."):
+            continue
+        if part == "..":
+            cur = cur.parent
+            continue
+        candidate = cur / part
+        if candidate.is_symlink():
+            traversed_symlinks.add(candidate)
+            if remaining_links <= 0:
+                raise ValueError(f"Symlink resolution depth exceeded for path: {path}")
+            remaining_links -= 1
+            raw_target = os.readlink(candidate)
+            target_parts = [p for p in raw_target.split("/") if p]
+            if os.path.isabs(raw_target):
+                cur = Path("/")
+            for tp in reversed(target_parts):
+                queue.appendleft(tp)
+        else:
+            cur = candidate
+
+    terminal_views: set[Path] = {cur, Path(os.path.abspath(str(path)))}
+    if not traversed_symlinks:
+        terminal_views.add(_canonical_entry(path))
+    return terminal_views, traversed_symlinks
 
 
 def _paths_overlap(a: Path, b: Path) -> bool:
@@ -167,25 +177,21 @@ def install_to_targets(
         raise RuntimeError(f"No skills found under {source_skills_dir}")
 
     planned_targets: set[Path] = set()
-    target_views_list: list[tuple[Path, set[Path]]] = []
+    target_traces: list[tuple[Path, set[Path], set[Path]]] = []
     for target_dir in targets:
-        views = _walk_symlink_chain(target_dir)
-        for view in views:
+        terminal_views, traversed_symlinks = _trace_path(target_dir)
+        for view in terminal_views | traversed_symlinks:
             if view == source_skills_dir or source_skills_dir in view.parents:
                 raise ValueError(
                     f"Refusing to install symlinks inside canonical source skills directory: {target_dir}"
                 )
-        target_views_list.append((target_dir, views))
-        abs_target = Path(os.path.abspath(str(target_dir)))
-        canon_target = _canonical_entry(target_dir)
-        resolved_target = target_dir.resolve()
-        for skill_src in skills:
-            planned_targets.add(abs_target / skill_src.name)
-            planned_targets.add(canon_target / skill_src.name)
-            planned_targets.add(resolved_target / skill_src.name)
+        target_traces.append((target_dir, terminal_views, traversed_symlinks))
+        for view in terminal_views:
+            for skill_src in skills:
+                planned_targets.add(view / skill_src.name)
 
-    for target_dir, views in target_views_list:
-        for view in views:
+    for target_dir, terminal_views, traversed_symlinks in target_traces:
+        for view in terminal_views | traversed_symlinks:
             for planned in planned_targets:
                 if view == planned or planned in view.parents:
                     raise ValueError(
@@ -193,8 +199,8 @@ def install_to_targets(
                     )
 
     for legacy in remove_legacy or []:
-        legacy_views = _walk_symlink_chain(legacy)
-        for view in legacy_views:
+        legacy_terminals, legacy_symlinks = _trace_path(legacy)
+        for view in legacy_terminals:
             if _paths_overlap(view, source_skills_dir):
                 raise ValueError(
                     f"Refusing --remove-legacy path '{legacy}' overlapping canonical source '{source_skills_dir}'"
@@ -203,6 +209,16 @@ def install_to_targets(
                 if _paths_overlap(view, planned):
                     raise ValueError(
                         f"Refusing overlapping --remove-legacy path '{legacy}' with planned symlink '{planned}'"
+                    )
+        for link in legacy_symlinks:
+            if link == source_skills_dir or source_skills_dir in link.parents:
+                raise ValueError(
+                    f"Refusing --remove-legacy path '{legacy}' traversing canonical source '{source_skills_dir}'"
+                )
+            for planned in planned_targets:
+                if link == planned or planned in link.parents:
+                    raise ValueError(
+                        f"Refusing --remove-legacy path '{legacy}' traversing planned symlink '{planned}'"
                     )
 
     if backup_root is None:
