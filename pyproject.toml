@@ -1,0 +1,7 @@
+[project]
+name = "no-more-math"
+version = "0.1.0"
+description = "AI-assisted mathematical research agent skill suite (math-mode)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
