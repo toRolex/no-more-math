@@ -134,6 +134,7 @@ def install_to_targets(
         raise RuntimeError(f"No skills found under {source_skills_dir}")
 
     planned_targets: set[Path] = set()
+    target_views_list: list[tuple[Path, set[Path]]] = []
     for target_dir in targets:
         resolved_target = target_dir.resolve()
         if resolved_target == source_skills_dir or source_skills_dir in resolved_target.parents:
@@ -141,9 +142,20 @@ def install_to_targets(
                 f"Refusing to install symlinks inside canonical source skills directory: {target_dir}"
             )
         abs_target = Path(os.path.abspath(str(target_dir)))
+        canon_target = _canonical_entry(target_dir)
+        target_views_list.append((target_dir, {abs_target, canon_target, resolved_target}))
         for skill_src in skills:
             planned_targets.add(abs_target / skill_src.name)
+            planned_targets.add(canon_target / skill_src.name)
             planned_targets.add(resolved_target / skill_src.name)
+
+    for target_dir, views in target_views_list:
+        for view in views:
+            for planned in planned_targets:
+                if view == planned or planned in view.parents:
+                    raise ValueError(
+                        f"Refusing overlapping --target path '{target_dir}' inside planned symlink '{planned}'"
+                    )
 
     for legacy in remove_legacy or []:
         legacy_views = {

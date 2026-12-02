@@ -576,6 +576,21 @@ def run_isolated_install_test(root: Path) -> list[str]:
         if not canonical_skill_md.is_file() or canonical_skill_md.read_text(encoding="utf-8") != original_canonical_text:
             errors.append("Canonical source SKILL.md was mutated during alias overlap guard test")
 
+        # Safety guard 4: refuse a second --target nested under another target's planned symlink (zero writes)
+        nested_parent = tmp_path / "nested-parent-target"
+        try:
+            install_symlinks.install_to_targets(
+                source_root=root,
+                targets=[nested_parent, nested_parent / "blueprint"],
+                backup_root=None,
+            )
+            errors.append("install_symlinks failed to block nested --target under planned symlink")
+        except ValueError:
+            if nested_parent.exists():
+                errors.append(
+                    "install_symlinks mutated target before refusing nested --target overlap"
+                )
+
         # Normal install + chained relative symlink rewrite
         install_symlinks.install_to_targets(
             source_root=root,

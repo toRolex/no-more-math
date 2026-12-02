@@ -5,21 +5,21 @@ description: Configure no-more-math per-role model routing and reasoning budget 
 
 # Setup Math Mode
 
-Write the user's dedicated mathematical model settings file (separate from `pstack-models.md`), using the exact harness paths and 7 role keys defined in `math-mode` Harness: Cursor `~/.cursor/rules/math-models.mdc` (always-applied rule, with YAML frontmatter), Claude Code `~/.claude/rules/math-models.md`, others `~/.agents/math-models.md`.
+Write the user's dedicated mathematical model settings file (separate from `pstack-models.md`) using the single harness-path and 7-role contract defined in `math-mode` Harness and Subagents (YAML frontmatter only for Cursor `.mdc`).
 
-"The settings file" below refers to the active harness's path above. Omitting a role line falls back to the active harness's compliant default per `math-mode` Subagents (`refute reviewers` always requires at least two distinct permitted model families).
+"The write target" below is the active harness's path from `math-mode` Harness; "the baseline file" is the write target if present, else `~/.agents/math-models.md` when present (matching runtime fallback). Omitting a role line falls back to the active harness's compliant default per `math-mode` Subagents (`refute reviewers` always requires at least two distinct permitted model families).
 
 ## Pre-write safety gate
 
-Check the settings file before reading/editing and recheck right before writing:
-1. If the path is a symlink or externally managed rule (e.g. fleet-managed), report its real target and source and stop without overwriting or writing through the symlink.
-2. If a hand-maintained `# budget: dynamic` file exists, read it in full and confirm with the user which lines to keep or edit rather than flattening it to a static budget.
+Check the write target before reading/editing and recheck right before writing:
+1. If the write target is a symlink or externally managed rule (e.g. fleet-managed), report its real target and source and stop without overwriting or writing through the symlink.
+2. If the baseline file is a hand-maintained `# budget: dynamic` policy, read it in full and confirm with the user which lines to keep or edit rather than flattening it to a static budget.
 
 ## Steps
 
 1. **Read local model policy first.** Read `~/.agents/model-availability.md` if present. Its disallowed model families, provider restrictions, and per-model reasoning-effort caps override all defaults and never appear as defaults or fallbacks.
 2. **Detect available models.** Enumerate real model slugs callable by subagents in this session (preferring any harness models CLI/API). If undetectable, ask the user to paste available slugs. Confirm every real slug before writing it; `inherit-parent` and `auto` are always valid aliases (run on parent model, omit `model`).
-3. **Load current baseline.** If the settings file exists, read its `# budget` and role lines. Keep valid user choices; flag unavailable or policy-disallowed entries explicitly for replacement rather than substituting silently. Otherwise draft recommendations from detected compliant slugs.
+3. **Load current baseline.** Read the baseline file (write target if it exists, otherwise the runtime fallback `~/.agents/math-models.md` if it exists; note explicitly when seeding a new write target from the fallback). Keep valid user choices; flag unavailable or policy-disallowed entries explicitly for replacement rather than substituting silently. If neither exists, draft recommendations from detected compliant slugs.
 4. **Choose budget and map the 7 exact role keys.** Ask via the harness question tool (noting any existing setting):
    - **Budget**: `dynamic` (recommended, default `medium`; `low` quick probes, `medium` standard work, `high` hard proofs/gates, `xhigh` rare explicit autonomous runs below interface max), `large`, `medium`, or `small` (all capped by `~/.agents/model-availability.md`).
    - **Roles**:
