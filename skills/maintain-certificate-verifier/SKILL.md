@@ -1,6 +1,7 @@
 ---
 name: maintain-certificate-verifier
 description: "Maintain a project-local verify-<claim>/ computational verifier after claims, parameters, or scripts change, separating verifier drift from claim failure. Use for /maintain-certificate-verifier or re-syncing computational certificates."
+disable-model-invocation: true
 ---
 
 # Maintain Certificate Verifier

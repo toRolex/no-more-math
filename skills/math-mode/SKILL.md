@@ -6,7 +6,11 @@ disable-model-invocation: true
 
 # Math Mode
 
-Daily entry point for mathematical research. Resolve sibling skills by installed name; keep all relative links inside this skill folder. Pass this folder's absolute path in every `math-agent` kickoff.
+Daily entry point for mathematical research. Use the directory containing this `SKILL.md` as the base, not the shell's working directory. Pass this folder's absolute path in every `math-agent` kickoff.
+
+Before drafting a playbook-based answer, use a file reader to open the selected `playbooks/<name>.md`. Follow its steps by reading each applicable bundled companion and math principle at `../<skill-name>/SKILL.md` in full. The index below is for selection, not a substitute for those files. The user need not invoke each skill separately.
+
+For a global pstack skill or principle, read the installed skill file using the harness-provided path, or look for `<skill-name>/SKILL.md` in its configured project and user skill roots (for example `~/.codex/skills/` in Codex). If a required file is unavailable, report its name and the affected step rather than claiming to have used it.
 
 Target repository `AGENTS.md`, pinned problem statements, and stage gates take precedence over this skill. This mode never grants permission to restart paused projects, overwrite drafts, or run destructive actions.
 

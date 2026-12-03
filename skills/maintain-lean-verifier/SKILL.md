@@ -1,6 +1,7 @@
 ---
 name: maintain-lean-verifier
 description: "Maintain a project-local verify-lean-<target>/ Lean 4 verifier after manuscript, lemma, or Lean edits, separating proof/API drift from silent statement weakening. Use for /maintain-lean-verifier or re-syncing Lean 4 acceptance gates."
+disable-model-invocation: true
 ---
 
 # Maintain Lean Verifier

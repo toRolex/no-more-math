@@ -1,6 +1,7 @@
 ---
 name: blueprint
 description: "Blueprint DAG decomposition for complex mathematical proofs. Use for /blueprint, decomposing a multi-lemma theorem before algebra or Lean tactics, or mapping lemma dependencies and falsification checkpoints."
+disable-model-invocation: true
 ---
 
 # Blueprint
