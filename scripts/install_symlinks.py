@@ -248,11 +248,12 @@ def install_to_targets(
                     raise ValueError(
                         f"Refusing overlapping --remove-legacy path '{legacy}' with planned symlink '{planned}'"
                     )
-        for entry in ltrace.traversed_entries:
-            if _is_under_or_equal(entry, source_skills_dir):
+        for link in ltrace.traversed_symlinks:
+            if _is_under_or_equal(link, source_skills_dir):
                 raise ValueError(
                     f"Refusing --remove-legacy path '{legacy}' traversing canonical source '{source_skills_dir}'"
                 )
+        for entry in ltrace.traversed_entries:
             for planned in planned_targets:
                 if _is_under_or_equal(entry, planned):
                     raise ValueError(
