@@ -731,6 +731,43 @@ def run_isolated_install_test(root: Path) -> list[str]:
             [parent_alias / "../blueprint"],
         )
 
+        # Safety guard 7: refuse --backup-dir inside canonical skills/ or depending on a removed legacy path
+        for case_label in ("inside-source", "depends-on-legacy"):
+            g7_dir = tmp_path / f"guard7-{case_label}"
+            g7_source = g7_dir / "mock-source"
+            (g7_source / "skills/blueprint").mkdir(parents=True)
+            (g7_source / "skills/blueprint/SKILL.md").write_text(
+                "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+            )
+            g7_target = g7_dir / "target"
+            (g7_target / "blueprint").mkdir(parents=True)
+            (g7_target / "blueprint/SKILL.md").write_text("old", encoding="utf-8")
+            legacy_holder = g7_dir / "legacy-holder"
+            legacy_holder.mkdir()
+            if case_label == "inside-source":
+                bad_backup = g7_source / "skills/backup"
+                legacy_arg: list[Path] = []
+            else:
+                bak_link = g7_dir / "bak-link"
+                os.symlink(legacy_holder, bak_link)
+                bad_backup = bak_link / "nested-backup"
+                legacy_arg = [legacy_holder]
+            before_g7 = _snapshot_tree(g7_dir)
+            blocked_g7 = False
+            try:
+                install_symlinks.install_to_targets(
+                    source_root=g7_source,
+                    targets=[g7_target],
+                    backup_root=bad_backup,
+                    remove_legacy=legacy_arg,
+                )
+            except ValueError:
+                blocked_g7 = True
+            if not blocked_g7:
+                errors.append(f"install_symlinks failed to block unsafe --backup-dir ({case_label})")
+            if _snapshot_tree(g7_dir) != before_g7:
+                errors.append(f"install_symlinks mutated fixture tree during guard7 ({case_label})")
+
         # Shared symlink parent positive test: --target and --remove-legacy sharing a symlink parent must succeed
         shared_root_alias = tmp_path / "shared-root-alias"
         os.symlink(tmp_path / "repo-b", shared_root_alias)
