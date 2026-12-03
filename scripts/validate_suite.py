@@ -14,6 +14,7 @@ Validates:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -599,7 +600,7 @@ def run_isolated_install_test(root: Path) -> list[str]:
                 )
 
         def _snapshot_tree(base: Path) -> list[tuple[str, str, str]]:
-            """Snapshot every filesystem entry under base without following symlinks."""
+            """Snapshot every entry under base without following symlinks, including file SHA256."""
             snap: list[tuple[str, str, str]] = []
             for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
                 dirnames.sort()
@@ -612,7 +613,8 @@ def run_isolated_install_test(root: Path) -> list[str]:
                     elif entry.is_dir():
                         snap.append((rel, "dir", ""))
                     else:
-                        snap.append((rel, "file", ""))
+                        digest = hashlib.sha256(entry.read_bytes()).hexdigest()
+                        snap.append((rel, "file", digest))
             return sorted(snap)
 
         # Safety guard 5: refuse --target traversing a planned symlink via alias or '..' (isolated fixture + full tree snapshot)
@@ -683,6 +685,66 @@ def run_isolated_install_test(root: Path) -> list[str]:
             )
         if _snapshot_tree(guard6_dir) != before_g6:
             errors.append("install_symlinks mutated fixture tree during guard6")
+
+        # Safety guard 6b: refuse --remove-legacy deleting a plain directory traversed via '..' by --target
+        guard6b_dir = tmp_path / "guard6b-plain-dir-dotdot"
+        guard6b_source = guard6b_dir / "mock-source"
+        (guard6b_source / "skills/blueprint").mkdir(parents=True)
+        (guard6b_source / "skills/blueprint/SKILL.md").write_text(
+            "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+        )
+        plain_dir = guard6b_dir / "plain-dir"
+        plain_dir.mkdir()
+        (guard6b_dir / "dest").mkdir()
+        before_g6b = _snapshot_tree(guard6b_dir)
+        blocked_g6b = False
+        try:
+            install_symlinks.install_to_targets(
+                source_root=guard6b_source,
+                targets=[Path(f"{plain_dir}/../dest")],
+                backup_root=guard6b_dir / "backup",
+                remove_legacy=[plain_dir],
+            )
+        except ValueError:
+            blocked_g6b = True
+        if not blocked_g6b:
+            errors.append(
+                "install_symlinks failed to block --remove-legacy deleting plain directory traversed via '..'"
+            )
+        if _snapshot_tree(guard6b_dir) != before_g6b:
+            errors.append("install_symlinks mutated fixture tree during guard6b")
+
+        # Safety guard 6c: refuse --remove-legacy whose parent symlink + '..' resolves actual_entry to a planned symlink
+        guard6c_dir = tmp_path / "guard6c-legacy-parent-symlink-dotdot"
+        guard6c_source = guard6c_dir / "mock-source"
+        (guard6c_source / "skills/blueprint").mkdir(parents=True)
+        (guard6c_source / "skills/blueprint/SKILL.md").write_text(
+            "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+        )
+        real_target = guard6c_dir / "real-target"
+        (real_target / "sub").mkdir(parents=True)
+        elsewhere = guard6c_dir / "elsewhere"
+        elsewhere.mkdir()
+        os.symlink(elsewhere, real_target / "blueprint")
+        parent_alias = guard6c_dir / "parent-alias"
+        os.symlink(real_target / "sub", parent_alias)
+        before_g6c = _snapshot_tree(guard6c_dir)
+        blocked_g6c = False
+        try:
+            install_symlinks.install_to_targets(
+                source_root=guard6c_source,
+                targets=[real_target],
+                backup_root=guard6c_dir / "backup",
+                remove_legacy=[Path(f"{parent_alias}/../blueprint")],
+            )
+        except ValueError:
+            blocked_g6c = True
+        if not blocked_g6c:
+            errors.append(
+                "install_symlinks failed to block --remove-legacy resolving via parent symlink + '..' to planned symlink"
+            )
+        if _snapshot_tree(guard6c_dir) != before_g6c:
+            errors.append("install_symlinks mutated fixture tree during guard6c")
 
         # Shared symlink parent positive test: --target and --remove-legacy sharing a symlink parent must succeed
         shared_root_alias = tmp_path / "shared-root-alias"
