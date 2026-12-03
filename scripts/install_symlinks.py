@@ -29,23 +29,25 @@ def discover_skills(source_root: Path) -> list[Path]:
     )
 
 
-def _unique_backup_dest(base_dest: Path) -> Path:
-    """Return a non-colliding destination path inside backup_root."""
-    if not base_dest.exists() and not base_dest.is_symlink():
-        return base_dest
-    idx = 1
-    while True:
-        candidate = base_dest.parent / f"{base_dest.name}.bak.{idx}"
-        if not candidate.exists() and not candidate.is_symlink():
-            return candidate
-        idx += 1
+def _backup_destination(path: Path, root: Path, reserved: set[Path]) -> Path:
+    relative = Path(os.path.abspath(path)).relative_to("/")
+    parent = _trace_path(root / relative.parent, for_creation=True).resolved
+    if not parent.is_relative_to(root):
+        raise ValueError(f"Refusing backup destination outside {root}: {parent}")
+    dest = parent / relative.name
+    index = 0
+    while dest in reserved or dest.exists() or dest.is_symlink():
+        index += 1
+        dest = parent / f"{relative.name}.bak.{index}"
+    if any(_paths_overlap(dest, other) for other in reserved):
+        raise ValueError(f"Refusing overlapping backup destinations: {dest}")
+    return dest
 
 
-def backup_path(path: Path, backup_root: Path) -> Path:
-    """Copy a file, directory, or symlink into backup_root without overwriting prior backups."""
-    abs_path = Path(os.path.abspath(str(path)))
-    rel = Path(str(abs_path).lstrip("/"))
-    dest = _unique_backup_dest(backup_root / rel)
+def _copy_backup(path: Path, dest: Path) -> None:
+    """Copy to the destination reserved and checked during preflight."""
+    if dest.exists() or dest.is_symlink():
+        raise ValueError(f"Refusing to overwrite a backup: {dest}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         os.symlink(os.readlink(path), dest)
@@ -53,7 +55,6 @@ def backup_path(path: Path, backup_root: Path) -> Path:
         shutil.copytree(path, dest, symlinks=True)
     else:
         shutil.copy2(path, dest)
-    return dest
 
 
 def remove_entry(path: Path) -> None:
@@ -77,21 +78,21 @@ def _is_direct_absolute_link(link_path: Path, expected_target: Path) -> bool:
 def _replace_with_symlink(
     link_path: Path,
     expected_target: Path,
-    backup_root: Path | None,
+    backup_dest: Path | None,
     dry_run: bool,
     report: dict[str, list[str]],
 ) -> None:
     """Back up an existing conflicting path (required) and replace it with a direct absolute symlink."""
     exists_or_link = link_path.is_symlink() or link_path.exists()
-    if exists_or_link and backup_root is None:
+    if exists_or_link and backup_dest is None:
         raise ValueError(
             f"Refusing to replace existing entry without --backup-dir: {link_path}"
         )
     if not dry_run:
         if exists_or_link:
-            assert backup_root is not None
-            backed = backup_path(link_path, backup_root)
-            report["backed_up"].append(f"{link_path} -> {backed}")
+            assert backup_dest is not None
+            _copy_backup(link_path, backup_dest)
+            report["backed_up"].append(f"{link_path} -> {backup_dest}")
             remove_entry(link_path)
         os.symlink(expected_target, link_path)
         if not _is_direct_absolute_link(link_path, expected_target):
@@ -113,7 +114,7 @@ class PathTrace:
     traversed_symlinks: frozenset[Path]
 
 
-def _trace_path(path: Path, max_links: int = 40) -> PathTrace:
+def _trace_path(path: Path, max_links: int = 40, *, for_creation: bool = False) -> PathTrace:
     """Trace path in POSIX component order without collapsing '..' before symlink expansion.
 
     Records every non-root directory and symlink component traversed, as well as the exact
@@ -136,10 +137,14 @@ def _trace_path(path: Path, max_links: int = 40) -> PathTrace:
             if part in ("", "."):
                 continue
             if part == "..":
+                if for_creation and not cur.is_dir():
+                    raise ValueError(f"Cannot traverse {cur}/.. before creating {path}")
                 cur = cur.parent
                 continue
             candidate = cur / part
             traversed_entries.add(candidate)
+            if for_creation and (candidate.exists() or candidate.is_symlink()) and not candidate.is_dir():
+                raise ValueError(f"Cannot create a directory through {candidate}: {path}")
             if candidate.is_symlink():
                 traversed_symlinks.add(candidate)
                 if remaining_links <= 0:
@@ -199,7 +204,7 @@ def install_to_targets(
     """Install direct absolute symlinks for all skills to each target directory.
 
     Guards against installing into the canonical source skills/ directory,
-    guards against --target or --remove-legacy overlapping planned
+    guards against --target, --remove-legacy, or --backup-dir overlapping planned
     symlink targets, canonical sources, or required path dependencies (in full POSIX
     component order), preserves unrelated skill directories (such as project-local
     verify-* skills), and requires --backup-dir before replacing or removing any entry.
@@ -213,7 +218,7 @@ def install_to_targets(
     planned_targets: set[Path] = set()
     target_traces: list[tuple[Path, PathTrace]] = []
     for target_dir in targets:
-        trace = _trace_path(target_dir)
+        trace = _trace_path(target_dir, for_creation=True)
         for view in {trace.resolved, trace.actual_entry} | trace.traversed_symlinks:
             if _is_under_or_equal(view, source_skills_dir):
                 raise ValueError(
@@ -236,6 +241,8 @@ def install_to_targets(
         entry for _, trace in target_traces for entry in trace.traversed_entries
     }
 
+    existing_legacy: list[Path] = []
+    legacy_removal_roots: set[Path] = set()
     for legacy in remove_legacy or []:
         ltrace = _trace_path(legacy)
         for view in {ltrace.actual_entry, ltrace.resolved}:
@@ -260,28 +267,51 @@ def install_to_targets(
                         f"Refusing --remove-legacy path '{legacy}' traversing planned symlink '{planned}'"
                     )
         removal_root = ltrace.actual_entry
+        if legacy.is_symlink() or legacy.exists():
+            existing_legacy.append(legacy)
+            legacy_removal_roots.add(removal_root)
         for dep in all_target_dependencies:
             if _is_under_or_equal(dep, removal_root):
                 raise ValueError(
                     f"Refusing --remove-legacy path '{legacy}' removing path '{dep}' required by --target"
                 )
 
-    if backup_root is None:
-        for target_dir in targets:
-            for skill_src in skills:
-                link_path = target_dir / skill_src.name
-                expected_target = skill_src.resolve()
-                if _is_direct_absolute_link(link_path, expected_target):
-                    continue
-                if link_path.is_symlink() or link_path.exists():
-                    raise ValueError(
-                        f"Refusing to replace existing entry without --backup-dir: {link_path}"
-                    )
-        for legacy in remove_legacy or []:
-            if legacy.exists() or legacy.is_symlink():
-                raise ValueError(
-                    f"Refusing to remove legacy entry without --backup-dir: {legacy}"
-                )
+    paths_requiring_backup: list[Path] = []
+    for target_dir in targets:
+        for skill_src in skills:
+            link_path = target_dir / skill_src.name
+            expected_target = skill_src.resolve()
+            if _is_direct_absolute_link(link_path, expected_target):
+                continue
+            if link_path.is_symlink() or link_path.exists():
+                paths_requiring_backup.append(link_path)
+    paths_requiring_backup.extend(existing_legacy)
+
+    if paths_requiring_backup and backup_root is None:
+        raise ValueError(
+            f"Refusing to replace or remove existing entry without --backup-dir: {paths_requiring_backup[0]}"
+        )
+
+    backup_destinations: dict[Path, Path] = {}
+    if backup_root is not None:
+        protected = {source_skills_dir, *planned_targets}
+        unsafe = protected | legacy_removal_roots
+
+        def check_backup_trace(trace: PathTrace) -> None:
+            for entry in trace.traversed_entries:
+                if any(_is_under_or_equal(entry, path) for path in unsafe):
+                    raise ValueError(f"Refusing backup path through protected entry {entry}")
+
+        root_trace = _trace_path(backup_root, for_creation=True)
+        check_backup_trace(root_trace)
+        reserved: set[Path] = set()
+        for src in dict.fromkeys(paths_requiring_backup):
+            dest = _backup_destination(src, root_trace.resolved, reserved)
+            if any(_paths_overlap(dest, path) for path in unsafe):
+                raise ValueError(f"Refusing backup destination overlapping protected entry: {dest}")
+            check_backup_trace(_trace_path(dest))
+            reserved.add(dest)
+            backup_destinations[src] = dest
 
     report: dict[str, list[str]] = {"linked": [], "backed_up": [], "removed_legacy": []}
 
@@ -295,18 +325,15 @@ def install_to_targets(
             if _is_direct_absolute_link(link_path, expected_target):
                 report["linked"].append(f"{link_path} -> {expected_target}")
                 continue
-            _replace_with_symlink(link_path, expected_target, backup_root, dry_run, report)
+            _replace_with_symlink(link_path, expected_target, backup_destinations.get(link_path), dry_run, report)
 
-    for legacy in remove_legacy or []:
+    for legacy in existing_legacy:
         if not legacy.exists() and not legacy.is_symlink():
             continue
-        if backup_root is None:
-            raise ValueError(
-                f"Refusing to remove legacy entry without --backup-dir: {legacy}"
-            )
         if not dry_run:
-            backed = backup_path(legacy, backup_root)
-            report["backed_up"].append(f"{legacy} -> {backed}")
+            dest = backup_destinations[legacy]
+            _copy_backup(legacy, dest)
+            report["backed_up"].append(f"{legacy} -> {dest}")
             remove_entry(legacy)
         report["removed_legacy"].append(str(legacy))
 
