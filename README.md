@@ -4,7 +4,7 @@
 
 最耗时间的不是让它写推导，而是它几分钟写完一页看起来很顺的证明，我还得逐行确认它到底证了什么，哪儿只代了几个数，哪儿偷偷加了假设。
 
-我把这套做法收进了 `math-mode`。先试小例，再写证明，交稿时注明哪一步没证，哪些结果有验算。
+我把这套做法参考 [pstack](https://github.com/cursor/plugins/tree/main/pstack) 收进了 `math-mode`。先试小例，再写证明，交稿时注明哪一步没证，哪些结果有验算。
 
 遇到难题可以分几路同时试。跑不通的路线带着具体反例记进失败记录，后面的分支不用重复走同一条死路。
 
@@ -16,7 +16,17 @@
 npx skills add toRolex/no-more-math
 ```
 
-安装时选全部 22 个技能和你用的客户端。Claude Code 和 Cursor 用 `/` 选技能（`/math-mode`），Codex 用 `$`（`$math-mode`）。
+安装时选全部 22 个技能和你用的客户端。
+
+## 不随本仓库分发
+
+`math-mode` 会调用但本仓没有打包的能力：
+
+- 通用协作技能和原则（并行编排、过程简报、写作清理、复盘等）以及代码层的 TLA+ 检查，直接复用 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，逐项清单见 [NOTICE.md](./NOTICE.md)。本仓只管数学定理本身。
+- Lean 4 形式化验收需要本机装好 Lean 4 和 Lake。
+- 精确计算和求解器按题目需要另装。
+
+同时装好 `pstack` 可以补齐这些外部技能。
 
 ## 上手
 
@@ -162,20 +172,6 @@ Lean 验收:  /create-lean-verifier 对照 manuscript.md 定理 3.1，给 Formal
 | [teachable-proof](./skills/principle-teachable-proof/SKILL.md) | 表达 | 把关键步骤写到别人能看懂、能复核。 |
 
 </details>
-
-## 不随本仓分发
-
-`math-mode` 会调用但本仓没有打包的能力：
-
-- 通用协作技能和原则（并行编排、过程简报、写作清理、复盘等）以及代码层的 TLA+ 检查，直接复用 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，逐项清单见 [NOTICE.md](./NOTICE.md)。本仓只管数学定理本身。
-- Lean 4 形式化验收需要本机装好 Lean 4 和 Lake。
-- 精确计算和求解器按题目需要另装。
-
-同时装好 `pstack` 可以补齐这些外部技能。
-
-## 为什么不靠“查禁词”审证明？
-
-最开始我考虑过仿照 pstack 的 Comment Sicko，做一个专门抓“显然”“同理可得”的审稿代理，后来放弃了。避开几个词对模型太容易了，真正难抓的是 Lean 零 `sorry` 也能过，仔细一看，定理里多了一条原题没有的光滑性假设。我不让审稿代理数“显然”出现了几次，我让它指出哪一步推不出来（[`explicit-obligations`](./skills/principle-explicit-obligations/SKILL.md)），再把定理陈述交给不看证明的盲审代理核对。
 
 ## 改成你自己的
 
