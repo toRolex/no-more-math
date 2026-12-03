@@ -14,6 +14,7 @@ Validates:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -599,7 +600,7 @@ def run_isolated_install_test(root: Path) -> list[str]:
                 )
 
         def _snapshot_tree(base: Path) -> list[tuple[str, str, str]]:
-            """Snapshot every filesystem entry under base without following symlinks."""
+            """Snapshot every entry under base without following symlinks, including file SHA256."""
             snap: list[tuple[str, str, str]] = []
             for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
                 dirnames.sort()
@@ -612,8 +613,22 @@ def run_isolated_install_test(root: Path) -> list[str]:
                     elif entry.is_dir():
                         snap.append((rel, "dir", ""))
                     else:
-                        snap.append((rel, "file", ""))
+                        digest = hashlib.sha256(entry.read_bytes()).hexdigest()
+                        snap.append((rel, "file", digest))
             return sorted(snap)
+
+        def expect_rejection(
+            fixture: Path, source: Path, targets: list[Path], backup: Path | None, legacy: list[Path]
+        ) -> None:
+            before = _snapshot_tree(fixture)
+            try:
+                install_symlinks.install_to_targets(source, targets, backup, legacy)
+            except ValueError:
+                pass
+            else:
+                errors.append(f"{fixture.name}: installer accepted an unsafe path")
+            if _snapshot_tree(fixture) != before:
+                errors.append(f"{fixture.name}: rejecting an unsafe path changed the fixture")
 
         # Safety guard 5: refuse --target traversing a planned symlink via alias or '..' (isolated fixture + full tree snapshot)
         for case_label in ("alias", "dotdot"):
@@ -666,23 +681,55 @@ def run_isolated_install_test(root: Path) -> list[str]:
         alias_to_old = guard6_dir / "alias"
         os.symlink(old_dir, alias_to_old)
         guard6_backup = guard6_dir / "backup"
-        before_g6 = _snapshot_tree(guard6_dir)
-        blocked_g6 = False
-        try:
-            install_symlinks.install_to_targets(
-                source_root=guard6_source,
-                targets=[alias_to_old / "redirect"],
-                backup_root=guard6_backup,
-                remove_legacy=[old_dir],
-            )
-        except ValueError:
-            blocked_g6 = True
-        if not blocked_g6:
-            errors.append(
-                "install_symlinks failed to block --remove-legacy deleting intermediate directory required by --target"
-            )
-        if _snapshot_tree(guard6_dir) != before_g6:
-            errors.append("install_symlinks mutated fixture tree during guard6")
+        expect_rejection(
+            guard6_dir, guard6_source, [alias_to_old / "redirect"], guard6_backup, [old_dir]
+        )
+
+        # Crossing an existing source directory does not remove anything inside it.
+        checker = guard6_source / "old.py"
+        checker.write_text("old checker", encoding="utf-8")
+        source_before = _snapshot_tree(guard6_source / "skills")
+        install_symlinks.install_to_targets(
+            guard6_source, [dest_dir], guard6_backup, [guard6_source / "skills/../old.py"]
+        )
+        saved_checker = guard6_backup / checker.relative_to(checker.anchor)
+        if checker.exists() or saved_checker.read_text(encoding="utf-8") != "old checker":
+            errors.append("legacy checker outside the source was not backed up and removed")
+        if _snapshot_tree(guard6_source / "skills") != source_before:
+            errors.append("removing an external checker changed the source skills")
+
+        # Safety guard 6b: refuse --remove-legacy deleting a plain directory traversed via '..' by --target
+        guard6b_dir = tmp_path / "guard6b-plain-dir-dotdot"
+        guard6b_source = guard6b_dir / "mock-source"
+        (guard6b_source / "skills/blueprint").mkdir(parents=True)
+        (guard6b_source / "skills/blueprint/SKILL.md").write_text(
+            "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+        )
+        plain_dir = guard6b_dir / "plain-dir"
+        plain_dir.mkdir()
+        (guard6b_dir / "dest").mkdir()
+        expect_rejection(
+            guard6b_dir, guard6b_source, [plain_dir / "../dest"], guard6b_dir / "backup", [plain_dir]
+        )
+
+        # Safety guard 6c: refuse --remove-legacy whose parent symlink + '..' resolves actual_entry to a planned symlink
+        guard6c_dir = tmp_path / "guard6c-legacy-parent-symlink-dotdot"
+        guard6c_source = guard6c_dir / "mock-source"
+        (guard6c_source / "skills/blueprint").mkdir(parents=True)
+        (guard6c_source / "skills/blueprint/SKILL.md").write_text(
+            "---\nname: blueprint\ndescription: mock\n---\n", encoding="utf-8"
+        )
+        real_target = guard6c_dir / "real-target"
+        (real_target / "sub").mkdir(parents=True)
+        elsewhere = guard6c_dir / "elsewhere"
+        elsewhere.mkdir()
+        os.symlink(elsewhere, real_target / "blueprint")
+        parent_alias = guard6c_dir / "parent-alias"
+        os.symlink(real_target / "sub", parent_alias)
+        expect_rejection(
+            guard6c_dir, guard6c_source, [real_target], guard6c_dir / "backup",
+            [parent_alias / "../blueprint"],
+        )
 
         # Shared symlink parent positive test: --target and --remove-legacy sharing a symlink parent must succeed
         shared_root_alias = tmp_path / "shared-root-alias"
