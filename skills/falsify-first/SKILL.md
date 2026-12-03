@@ -1,6 +1,7 @@
 ---
 name: falsify-first
 description: "Falsify-first counterexample search before long proofs. Use for /falsify-first, probing a conjecture or bottleneck lemma on small/boundary/degenerate cases, or running exact/SMT refutation sweeps."
+disable-model-invocation: true
 ---
 
 # Falsify First

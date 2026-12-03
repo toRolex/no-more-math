@@ -22,7 +22,7 @@ uv run python scripts/install_symlinks.py \
 
 ### 同步检查与套件校验
 
-修改顶层代理提示词源（`agents/*.md`）后同步便携副本，或运行完整黑盒校验（含隔离软链安装自测与 12 项负例报红校准）：
+修改顶层代理提示词源（`agents/*.md`）后同步便携副本，或运行完整黑盒校验（含隔离软链安装自测与 负例报红校准）：
 
 ```bash
 uv run python scripts/sync_resources.py --check

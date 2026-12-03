@@ -1,6 +1,7 @@
 ---
 name: lemma-blast-radius
 description: "Minimal Rollback and downstream dependency tracing after a shared lemma, premise, notation, or certificate interface changes. Use for /lemma-blast-radius or auditing what a lemma edit or refutation breaks."
+disable-model-invocation: true
 ---
 
 # Lemma Blast Radius

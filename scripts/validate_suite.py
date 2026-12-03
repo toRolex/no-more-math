@@ -7,7 +7,7 @@ Validates:
    22 Not-shipped-here pstack skills, 8 global pstack principles, forbidden model guard).
 3. Symlink installation, safety guards, backup & preservation contracts in an isolated
    temp workspace, plus optional read-only verification of real installed targets.
-4. Built-in negative-case calibration (12 cases) asserting each injected fault triggers
+4. Built-in negative-case calibration asserting each injected fault triggers
    its specific expected error.
 """
 
@@ -58,6 +58,8 @@ PRINCIPLE_SKILLS: tuple[str, ...] = (
 )
 
 ALL_SKILLS: tuple[str, ...] = FUNCTIONAL_SKILLS + PRINCIPLE_SKILLS
+# The suite ships policy-only sidecars. Keep their canonical form dependency-free.
+EXPLICIT_CODEX_POLICY = "policy:\n  allow_implicit_invocation: false\n"
 
 PLAYBOOKS: tuple[str, ...] = (
     "scope",
@@ -359,10 +361,15 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
             )
         if not fm.get("description"):
             errors.append(f"Missing frontmatter description in skills/{skill_name}/SKILL.md")
-        if skill_name in PRINCIPLE_SKILLS and fm.get("disable-model-invocation") is not True:
-            errors.append(
-                f"Principle skill skills/{skill_name}/SKILL.md must set disable-model-invocation: true"
-            )
+        policy = skill_dir / "agents/openai.yaml"
+        if skill_name == "setup-math-mode":
+            if fm.get("disable-model-invocation") is True or policy.exists():
+                errors.append("setup-math-mode must retain default implicit invocation on both clients")
+        else:
+            if fm.get("disable-model-invocation") is not True:
+                errors.append(f"{skill_name} must set disable-model-invocation: true")
+            if not policy.is_file() or policy.read_text(encoding="utf-8") != EXPLICIT_CODEX_POLICY:
+                errors.append(f"{skill_name} must ship the explicit-only Codex policy")
 
         for md_file in sorted(skill_dir.rglob("*.md")):
             errors.extend(check_links(root, md_file, boundary=skill_dir))
@@ -721,7 +728,7 @@ def run_isolated_install_test(root: Path) -> list[str]:
 
 
 def run_negative_calibration(root: Path) -> list[str]:
-    """Prove the validator catches all 12 fault classes with exact expected diagnostics."""
+    """Prove the validator catches each injected fault with its expected diagnostic."""
     errors: list[str] = []
 
     def expect_failure(case_name: str, expected_substr: str, mutate_fn, use_fleet: bool = False) -> None:
@@ -779,6 +786,18 @@ def run_negative_calibration(root: Path) -> list[str]:
             "---\nname: principle-statement-fidelity\ndescription: test\n---\n# Test\n",
             encoding="utf-8",
         ),
+    )
+    expect_failure(
+        "codex-implicit-workflow",
+        "blueprint must ship the explicit-only Codex policy",
+        lambda r: (r / "skills/blueprint/agents/openai.yaml").write_text(
+            "policy:\n  allow_implicit_invocation: true\n", encoding="utf-8"
+        ),
+    )
+    expect_failure(
+        "setup-no-longer-implicit",
+        "setup-math-mode must retain default implicit invocation",
+        lambda r: shutil.copytree(r / "skills/blueprint/agents", r / "skills/setup-math-mode/agents"),
     )
     expect_failure(
         "forbidden-model-in-routing",
@@ -899,7 +918,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     self_test_msg = (
-        "isolated install & 12 negative calibrations passed"
+        "isolated install & negative calibrations passed"
         if ran_self_tests
         else "self-tests skipped"
     )

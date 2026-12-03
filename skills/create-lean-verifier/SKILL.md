@@ -1,6 +1,7 @@
 ---
 name: create-lean-verifier
 description: "Create a project-local verify-lean-<target>/ Lean 4 verifier enforcing zero-sorry lake build, #print axioms whitelist, decide/native_decide audit, and blind statement review. Use for /create-lean-verifier or setting up Lean 4 theorem acceptance gates."
+disable-model-invocation: true
 ---
 
 # Create Lean Verifier
