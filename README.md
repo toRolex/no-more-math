@@ -4,53 +4,30 @@
 
 最耗时间的不是让它写推导，而是它几分钟写完一页看起来很顺的证明，我还得逐行确认它到底证了什么，哪儿只代了几个数，哪儿偷偷加了假设。
 
-我把这套做法收进了 `math-mode`。先试小例，再写证明；交稿时注明哪一步没证，哪些结果有验算。
+我把这套做法收进了 `math-mode`。先试小例，再写证明，交稿时注明哪一步没证，哪些结果有验算。
 
 遇到难题可以分几路同时试。跑不通的路线带着具体反例记进失败记录，后面的分支不用重复走同一条死路。
 
-写证明和审证明可以用不同模型；对抗审稿至少用两个模型家族。
+写证明和审证明可以用不同模型。对抗审稿至少用两个模型家族。
 
 ## 安装
-
-在你要做数学的项目目录运行（本仓为私有，需要仓库读取权限和可用的 GitHub 认证）：
 
 ```bash
 npx skills add toRolex/no-more-math
 ```
 
-安装器询问时，选全部 22 个技能和你用的客户端。
-
-已经克隆了本仓、想让几个项目共用同一份技能时，在本仓根目录用 `uv` 先预演：
-
-```bash
-uv run python scripts/install_symlinks.py \
-  --target /path/to/project-a/.agents/skills \
-  --target /path/to/project-b/.agents/skills \
-  --backup-dir /tmp/no-more-math-backup-$(date +%F) \
-  --dry-run
-```
-
-把 `--target` 换成实际技能目录。确认预演结果后，去掉 `--dry-run` 再运行；装到多个项目时，每个目录传一个 `--target`。替换同名技能前，脚本会先备份原条目（已有软链按链接本身备份），其他技能目录不动。
-
-Claude Code 和 Cursor 用 `/` 选技能（`/math-mode`、`/math-help`、`/setup-math-mode`），Codex 用 `$`（`$math-mode`、`$math-help`、`$setup-math-mode`）。
-
-不用先装 `pstack`，可以直接用 `falsify-first` 找反例，或用 `blueprint` 拆引理。`math-mode` 的部分流程会调用外部技能，找不到且没有替代步骤时会指出缺项，见[不随本仓分发](#不随本仓分发)。
+安装时选全部 22 个技能和你用的客户端。Claude Code 和 Cursor 用 `/` 选技能（`/math-mode`），Codex 用 `$`（`$math-mode`）。
 
 ## 上手
 
-装完直接选 [`/math-mode`](./skills/math-mode/SKILL.md)（Codex 里选 `$math-mode`），先试一道不用文件的只读短问：
+两步：
 
-```text
-# Claude Code / Cursor
-/math-mode 一行回答：为什么 diag(1, 0) 是半正定但不可逆？只读，不改文件。
+1. 运行 [`/setup-math-mode`](./skills/setup-math-mode/SKILL.md)（可选），选好推理预算和各角色模型。
+2. 遇到需要严谨推导、反例检验或形式化的数学任务时，调用 [`/math-mode`](./skills/math-mode/SKILL.md)。
 
-# Codex
-$math-mode 一行回答：为什么 diag(1, 0) 是半正定但不可逆？只读，不改文件。
-```
+第一次用可以看[使用指南](./docs/guide/README.md)。拿不准该选哪个技能时，问 [`/math-help`](./skills/math-help/SKILL.md)。
 
-需要自定义模型、调整预算，或启用跨家族对抗审稿时，运行 [`/setup-math-mode`](./skills/setup-math-mode/SKILL.md)（Codex 里选 `$setup-math-mode`）。在 Cursor 和 Claude Code 里，配完后新开一个会话生效。
-
-第一次用看[使用指南](./docs/guide/README.md)；拿不准选哪个技能时问 [`/math-help`](./skills/math-help/SKILL.md)（Codex 里用 `$math-help`）。
+就这些。其他技能按场景调用，`math-mode` 会在走到对应步骤时自动读取它们。
 
 ## 用法
 
@@ -89,17 +66,17 @@ $math-mode 一行回答：为什么 diag(1, 0) 是半正定但不可逆？只读
 
 </details>
 
-选中 `math-mode` 后，它会按任务选一套 [playbook](./skills/math-mode/playbooks/)：
+调用 `math-mode` 后，它会按任务选一套 [playbook](./skills/math-mode/playbooks/)：
 
-1. 按顺序把步骤放进待办列表。
-2. 走到对应步骤时，按路径读取用到的技能和原则文件。
+1. 把步骤按顺序放进待办列表。
+2. 走到对应步骤时，自动读取需要的技能和原则。
 3. 给每条结论标明证据档位（`Conjecture`、`Numerical`、`Candidate`、`Audited`、`Certificate`、`Lean Kernel`），把“找到反例证伪了”和“这一步还没证完”分开写清。
 
-完整规则和路由表在 [`skills/math-mode/SKILL.md`](./skills/math-mode/SKILL.md)。以目标仓的 `AGENTS.md`、已固定的原题和项目暂停规定为准；项目已经暂停时，选 `math-mode` 也不会自动恢复。
+完整规则和路由表在 [`skills/math-mode/SKILL.md`](./skills/math-mode/SKILL.md)。
 
 ## 技能
 
-想单独做某一步，可以直接选下面的技能：
+想单独做某一步，可以直接调用下面的技能：
 
 ```text
 /falsify-first 这个不等式在 n=2、n=3 以及矩阵奇异时还成立吗？先写精确算术脚本测一下。
@@ -157,11 +134,11 @@ Lean 验收:  /create-lean-verifier 对照 manuscript.md 定理 3.1，给 Formal
 
 ## `math-agent` 和 `statement-auditor` 子代理
 
-主会话选流程、记待办、派子代理。[`math-agent`](./agents/math-agent.md) 负责推引理、找反例、写精确验算脚本或 Lean 4 形式化，动手前先读 [`worker.md`](./skills/math-mode/worker.md)、`math-mode` 规则和原题，不接管主流程。
+主会话选流程、记待办、派子代理。
 
-[`statement-auditor`](./agents/statement-auditor.md) 是只读盲审代理，核对最终陈述与原题是否 1:1 等价。Lean 写 tactic 前先预审签名及其依赖的自定义定义（Mode 1）。终审（Mode 2）也适用于自然语言定理；只有 Lean 终审额外需要 `lake build` 状态、目标定理的 `#print axioms` 输出和 `decide`/`native_decide` 使用摘要，缺一项即 `BLOCKED`。两种模式都不看证明正文或作者辩解。平时由 `formalize` 或 `audit-proof` 调起，不用手动派。
+[`math-agent`](./agents/math-agent.md) 负责推引理、找反例、写验算脚本和 Lean 4 形式化。动手前它会先读完整规则和原题，不接管主流程。
 
-没有具名代理时，可把随技能附带的提示词交给通用子代理；终审仍须隔离上下文，没有隔离能力的自查不能算作最终盲审。
+[`statement-auditor`](./agents/statement-auditor.md) 是只读盲审代理，不看证明正文，只对照原题核对最终定理或 Lean 签名是否 1:1 等价。平时由 `formalize` 或 `audit-proof` 调起，不用手动派。
 
 ## 原则
 
@@ -188,11 +165,13 @@ Lean 验收:  /create-lean-verifier 对照 manuscript.md 定理 3.1，给 Formal
 
 ## 不随本仓分发
 
-通用协作（并行编排、过程简报、提问教学、写作复盘等 22 个技能和 8 条原则）以及脚本控制流的 TLA+ 检查，直接用 [pstack 0.15.50](https://github.com/cursor/plugins/tree/eb55343ae3a4756eb49fee9367d1e870992414b4/pstack) 的原件，逐项清单见 [NOTICE.md](./NOTICE.md)。本仓的 [`/create-lean-verifier`](./skills/create-lean-verifier/SKILL.md) 只管数学定理本身。
+`math-mode` 会调用但本仓没有打包的能力：
 
-跑 Lean 验收需要本机有 Lean 4、Lake 和项目依赖；Python 验算用 `uv`，Z3 等求解器按题目另装。此外，对抗审稿需要至少两个合规模型家族，最终盲审需要隔离子代理。
+- 通用协作技能和原则（并行编排、过程简报、写作清理、复盘等）以及代码层的 TLA+ 检查，直接复用 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，逐项清单见 [NOTICE.md](./NOTICE.md)。本仓只管数学定理本身。
+- Lean 4 形式化验收需要本机装好 Lean 4 和 Lake。
+- 精确计算和求解器按题目需要另装。
 
-没装 `pstack` 时，部分步骤有本地替代（例如 `research-loop` 的普通委派、本地日志和直接汇总），没有替代的步骤会点名报缺项。要运行依赖 `pstack` 的步骤，请安装对应的外部技能。对抗审稿、最终盲审和 Lean 验收仍有各自的前置条件。
+同时装好 `pstack` 可以补齐这些外部技能。
 
 ## 为什么不靠“查禁词”审证明？
 
@@ -200,16 +179,12 @@ Lean 验收:  /create-lean-verifier 对照 manuscript.md 定理 3.1，给 Formal
 
 ## 改成你自己的
 
-我把写证明和审证明分开配了不同模型，预算和角色都可以按手头条件改。
+`math-mode` 是我做数学研究时的工作流，预算和模型都可以按你的条件换。
 
-跑 [`/setup-math-mode`](./skills/setup-math-mode/SKILL.md)（Codex 里用 `$setup-math-mode`），它会先读本机 `~/.agents/model-availability.md`（若存在），再检测当前可用模型，把预算和 7 个角色键写进独立配置文件：Cursor 在 `~/.cursor/rules/math-models.mdc`，Claude Code 在 `~/.claude/rules/math-models.md`，其他客户端在 `~/.agents/math-models.md`（Cursor 和 Claude Code 的专用文件不存在时会回退读 `~/.agents/math-models.md`）。
+运行 [`/setup-math-mode`](./skills/setup-math-mode/SKILL.md)，它会检测当前可用模型，把推理预算和写证明、仿真、对抗审稿等角色的模型映射写进一条全局规则。不配就按默认走，重跑会保留你手动改过的项，各客户端配置路径和生效细节见 [`setup-math-mode`](./skills/setup-math-mode/SKILL.md)。
 
-派子代理时会读取这份配置；省略某一行就回退到当前客户端的合规默认或父模型，不过 `refute reviewers` 始终要求至少两个不同合规模型家族，凑不齐就报告缺项，不降成单家族审稿。重跑 `/setup-math-mode` 会保留仍可用的手动配置，标出失效或被禁用的条目让你换；遇到手工维护的 `# budget: dynamic` 策略会先确认要保留的行；写入目标如果是软链或外部托管的规则文件，会停下并报真实路径，不覆盖。
-
-如果你要改本仓内容：除 `setup-math-mode` 外，其余 21 个技能在 frontmatter 里设了 `disable-model-invocation: true`，并附带 Codex 的 `allow_implicit_invocation: false` 策略，需要显式选用。改过根目录 `agents/*.md` 后运行 `uv run python scripts/sync_resources.py` 同步代理提示词；提 PR 前运行 `uv run python scripts/validate_suite.py` 检查包结构、同步状态和链接。
-
-这些规则是怎么来的，见[研究案例](./docs/guide/collaboration-traces.md)和[术语表](./GLOSSARY.md)。
+想看这套流程的来历，见[研究案例](./docs/guide/collaboration-traces.md)和[术语表](./GLOSSARY.md)。
 
 ## 来源与许可
 
-本仓参考了 Lauren Tan 的 [pstack 0.15.50](https://github.com/cursor/plugins/tree/eb55343ae3a4756eb49fee9367d1e870992414b4/pstack)（上游采用 MIT 许可），逐项来源见 [NOTICE.md](./NOTICE.md)。本仓暂未开源，未声明项目许可证。
+参考了 Lauren Tan 的 [pstack](https://github.com/cursor/plugins/tree/main/pstack)（MIT），复用清单见 [NOTICE.md](./NOTICE.md)。

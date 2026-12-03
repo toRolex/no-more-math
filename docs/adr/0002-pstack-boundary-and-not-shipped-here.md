@@ -12,7 +12,7 @@
 
 ## 决策
 
-1. **只交付数学原生资产**：`no-more-math` 仅交付 11 个数学原生功能技能、11 条数学原生原则与 2 个数学子代理提示词源。只有 `setup-math-mode` 保留隐式调用；其余技能在 frontmatter 与 Codex 策略中均关闭隐式调用，由用户显式选择或由已选流程直接读取正文。除入口、向导与配置技能（`math-mode`、`math-help`、`setup-math-mode`）外，其余技能使用直觉语义短名（如 `blueprint`、`falsify-first`、`refute`、`lemma-blast-radius`），避免无意义的 `math-` 前缀刷屏，并通过 `validate_suite.py` 自动校验与本地 `fleet` 全局技能零重名冲突。
+1. **只交付数学原生资产**：`no-more-math` 仅交付 11 个数学原生功能技能、11 条数学原生原则与 2 个数学子代理提示词源。只有 `math-mode` 与 `setup-math-mode` 保留隐式调用；其余 20 个技能在 frontmatter 与 Codex 策略中均关闭隐式调用，由用户显式选择或由已选流程直接读取正文。除入口、向导与配置技能（`math-mode`、`math-help`、`setup-math-mode`）外，其余技能使用直觉语义短名（如 `blueprint`、`falsify-first`、`refute`、`lemma-blast-radius`），避免无意义的 `math-` 前缀刷屏，并通过 `validate_suite.py` 自动校验与本地 `fleet` 全局技能零重名冲突。
 2. **显式声明 `Not shipped here` 复用边界**：在 `math-mode` 路由中明确接线直接复用的 22 个全局 `pstack` 功能技能与 8 条全局 `pstack` 通用原则，在根目录 `NOTICE.md` 中维护逐项来源清单，并在 `README.md` 的「不随本仓分发」章节概览复用边界与缺项行为，绝不将其复制或 fork 进本仓。
 3. **验证体系与工程体系各司其职**：
    - 通用软件工程任务继续使用 `pstack` 的 `poteto-mode`、`interrogate` 与 `setup-pstack`，本仓不替代它们。

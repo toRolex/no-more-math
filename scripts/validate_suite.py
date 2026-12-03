@@ -363,9 +363,11 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
         if not fm.get("description"):
             errors.append(f"Missing frontmatter description in skills/{skill_name}/SKILL.md")
         policy = skill_dir / "agents/openai.yaml"
-        if skill_name == "setup-math-mode":
+        if skill_name in {"math-mode", "setup-math-mode"}:
             if fm.get("disable-model-invocation") is True or policy.exists():
-                errors.append("setup-math-mode must retain default implicit invocation on both clients")
+                errors.append(
+                    f"{skill_name} must retain default implicit invocation on both clients"
+                )
         else:
             if fm.get("disable-model-invocation") is not True:
                 errors.append(f"{skill_name} must set disable-model-invocation: true")
@@ -888,6 +890,11 @@ def run_negative_calibration(root: Path) -> list[str]:
         "setup-no-longer-implicit",
         "setup-math-mode must retain default implicit invocation",
         lambda r: shutil.copytree(r / "skills/blueprint/agents", r / "skills/setup-math-mode/agents"),
+    )
+    expect_failure(
+        "math-mode-no-longer-implicit",
+        "math-mode must retain default implicit invocation",
+        lambda r: shutil.copytree(r / "skills/blueprint/agents", r / "skills/math-mode/agents"),
     )
     expect_failure(
         "forbidden-model-in-routing",
