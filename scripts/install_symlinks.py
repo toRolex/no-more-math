@@ -31,7 +31,7 @@ def discover_skills(source_root: Path) -> list[Path]:
 
 def _backup_destination(path: Path, root: Path, reserved: set[Path]) -> Path:
     relative = Path(os.path.abspath(path)).relative_to("/")
-    parent = (root / relative.parent).resolve()
+    parent = _trace_path(root / relative.parent, for_creation=True).resolved
     if not parent.is_relative_to(root):
         raise ValueError(f"Refusing backup destination outside {root}: {parent}")
     dest = parent / relative.name
@@ -143,6 +143,8 @@ def _trace_path(path: Path, max_links: int = 40, *, for_creation: bool = False) 
                 continue
             candidate = cur / part
             traversed_entries.add(candidate)
+            if for_creation and (candidate.exists() or candidate.is_symlink()) and not candidate.is_dir():
+                raise ValueError(f"Cannot create a directory through {candidate}: {path}")
             if candidate.is_symlink():
                 traversed_symlinks.add(candidate)
                 if remaining_links <= 0:
@@ -239,6 +241,7 @@ def install_to_targets(
         entry for _, trace in target_traces for entry in trace.traversed_entries
     }
 
+    existing_legacy: list[Path] = []
     legacy_removal_roots: set[Path] = set()
     for legacy in remove_legacy or []:
         ltrace = _trace_path(legacy)
@@ -264,7 +267,9 @@ def install_to_targets(
                         f"Refusing --remove-legacy path '{legacy}' traversing planned symlink '{planned}'"
                     )
         removal_root = ltrace.actual_entry
-        legacy_removal_roots.add(removal_root)
+        if legacy.is_symlink() or legacy.exists():
+            existing_legacy.append(legacy)
+            legacy_removal_roots.add(removal_root)
         for dep in all_target_dependencies:
             if _is_under_or_equal(dep, removal_root):
                 raise ValueError(
@@ -280,7 +285,6 @@ def install_to_targets(
                 continue
             if link_path.is_symlink() or link_path.exists():
                 paths_requiring_backup.append(link_path)
-    existing_legacy = [p for p in remove_legacy or [] if p.is_symlink() or p.exists()]
     paths_requiring_backup.extend(existing_legacy)
 
     if paths_requiring_backup and backup_root is None:
