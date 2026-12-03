@@ -127,6 +127,6 @@ npx skills add toRolex/no-more-math
 
 ## 按自己的项目调整
 
-[`setup-math-mode`](./skills/setup-math-mode/SKILL.md) 管数学工种的模型分配。除它以外，其他技能不按聊天关键词自行启动。你可以只选入口，也可以直接点名某个技能。
+[`setup-math-mode`](./skills/setup-math-mode/SKILL.md) 管数学工种的模型分配。在 Codex 和 Claude Code 中，只有它允许隐式调用。其他客户端是否自动选用技能，取决于客户端。你可以只选入口，也可以直接点名某个技能。
 
 [研究案例](./docs/guide/collaboration-traces.md) · [术语](./GLOSSARY.md) · [设计来源与致谢](./NOTICE.md)
