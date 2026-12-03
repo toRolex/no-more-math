@@ -1,7 +1,6 @@
 ---
 name: math-mode
-description: Daily entry point for mathematical research routing 17 playbooks, 11 math principles, 10 companion skills, 22 global pstack skills, and four verification gates.
-disable-model-invocation: true
+description: Daily entry point for mathematical research routing 17 playbooks, 11 math principles, 10 companion skills, 22 global pstack skills, and four verification gates. Use when the user asks for /math-mode, $math-mode, math-mode, or a rigorous mathematical research workflow (scoping, literature checks, exploration, proof, disproof, audit, certificate, or Lean 4 formalization); do not activate for quick conceptual questions or non-math tasks.
 ---
 
 # Math Mode
