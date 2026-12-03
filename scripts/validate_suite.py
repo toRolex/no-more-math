@@ -732,7 +732,7 @@ def run_isolated_install_test(root: Path) -> list[str]:
         )
 
         # Safety guard 7: refuse --backup-dir inside canonical skills/ or depending on a removed legacy path
-        for case_label in ("inside-source", "depends-on-legacy"):
+        for case_label in ("inside-source", "depends-on-legacy", "redirected-backup", "missing-before-parent"):
             g7_dir = tmp_path / f"guard7-{case_label}"
             g7_source = g7_dir / "mock-source"
             (g7_source / "skills/blueprint").mkdir(parents=True)
@@ -744,29 +744,34 @@ def run_isolated_install_test(root: Path) -> list[str]:
             (g7_target / "blueprint/SKILL.md").write_text("old", encoding="utf-8")
             legacy_holder = g7_dir / "legacy-holder"
             legacy_holder.mkdir()
+            bad_backup: Path | None = g7_dir / "backup"
+            legacy_arg: list[Path] = []
             if case_label == "inside-source":
                 bad_backup = g7_source / "skills/backup"
-                legacy_arg: list[Path] = []
-            else:
+            elif case_label == "depends-on-legacy":
                 bak_link = g7_dir / "bak-link"
                 os.symlink(legacy_holder, bak_link)
                 bad_backup = bak_link / "nested-backup"
                 legacy_arg = [legacy_holder]
-            before_g7 = _snapshot_tree(g7_dir)
-            blocked_g7 = False
-            try:
-                install_symlinks.install_to_targets(
-                    source_root=g7_source,
-                    targets=[g7_target],
-                    backup_root=bad_backup,
-                    remove_legacy=legacy_arg,
-                )
-            except ValueError:
-                blocked_g7 = True
-            if not blocked_g7:
-                errors.append(f"install_symlinks failed to block unsafe --backup-dir ({case_label})")
-            if _snapshot_tree(g7_dir) != before_g7:
-                errors.append(f"install_symlinks mutated fixture tree during guard7 ({case_label})")
+            elif case_label == "redirected-backup":
+                mirror = bad_backup / g7_target.relative_to(g7_target.anchor)
+                mirror.parent.mkdir(parents=True)
+                preserved = g7_dir / "verify-local"
+                preserved.mkdir()
+                mirror.symlink_to(preserved, target_is_directory=True)
+            else:
+                g7_target = g7_dir / "missing/../target"
+                bad_backup = None
+            expect_rejection(g7_dir, g7_source, [g7_target], bad_backup, legacy_arg)
+
+        # An unreachable legacy spelling is a no-op, even if its normalized name exists.
+        keep = guard6b_dir / "keep.py"
+        keep.write_text("keep", encoding="utf-8")
+        install_symlinks.install_to_targets(
+            guard6b_source, [guard6b_dir / "dest"], remove_legacy=[guard6b_dir / "missing/../keep.py"]
+        )
+        if keep.read_text(encoding="utf-8") != "keep":
+            errors.append("unreachable legacy spelling removed a different file")
 
         # Shared symlink parent positive test: --target and --remove-legacy sharing a symlink parent must succeed
         shared_root_alias = tmp_path / "shared-root-alias"
