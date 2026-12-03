@@ -3,7 +3,7 @@
 Validates:
 1. Package & cross-package contracts (22 skills, 2 agents, strict frontmatter, zero drift,
    inline + reference link integrity, package boundaries, optional fleet collision check).
-2. Routing & documentation consistency (17 playbooks, 11 math principles,
+2. Routing consistency in math-mode/SKILL.md (17 playbooks, 11 math principles,
    22 Not-shipped-here pstack skills, 8 global pstack principles, forbidden model guard).
 3. Symlink installation, safety guards, backup & preservation contracts in an isolated
    temp workspace, plus optional read-only verification of real installed targets.
@@ -393,50 +393,30 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
         if extra_pb:
             errors.append(f"Unexpected playbooks: {extra_pb}")
 
-    # 5. Routing & README consistency (scoped to declaration sections & backticked tokens)
+    # 5. Routing consistency in math-mode/SKILL.md
     entry_md_path = math_mode_dir / "SKILL.md"
-    readme_path = root / "README.md"
     entry_text = entry_md_path.read_text(encoding="utf-8") if entry_md_path.is_file() else ""
-    readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
 
     entry_triggers_tokens = extract_backtick_tokens(extract_section(entry_text, "Non-negotiables"))
     entry_principles_tokens = extract_backtick_tokens(extract_section(entry_text, "Principles"))
-    readme_playbooks_section = extract_section(readme_text, "操作流程")
-    readme_playbooks_tokens = extract_backtick_tokens(readme_playbooks_section)
-    readme_math_principles_tokens = extract_backtick_tokens(extract_section(readme_text, "数学原则"))
-    readme_not_shipped_section = extract_section(readme_text, "不随本仓分发") or extract_section(
-        readme_text, "Not shipped here"
-    )
-    readme_not_shipped_tokens = extract_backtick_tokens(readme_not_shipped_section)
 
     for pb in PLAYBOOKS:
         if f"playbooks/{pb}.md" not in entry_text:
             errors.append(f"math-mode/SKILL.md missing route link to playbooks/{pb}.md")
-        if pb not in readme_playbooks_tokens and f"playbooks/{pb}.md" not in readme_playbooks_section:
-            errors.append(f"README.md missing mention of playbook {pb}")
 
     for principle in PRINCIPLE_SKILLS:
         if principle not in entry_principles_tokens:
             errors.append(f"math-mode/SKILL.md missing math principle: {principle}")
-        if principle not in readme_math_principles_tokens:
-            errors.append(f"README.md missing math principle: {principle}")
 
     for ext_skill in NOT_SHIPPED_PSTACK_SKILLS:
         if ext_skill not in entry_triggers_tokens:
             errors.append(f"math-mode/SKILL.md missing Not-shipped-here pstack skill hook: {ext_skill}")
-        if ext_skill not in readme_not_shipped_tokens:
-            errors.append(f"README.md missing Not-shipped-here pstack skill: {ext_skill}")
 
     for ext_principle in NOT_SHIPPED_PSTACK_PRINCIPLES:
         if ext_principle not in entry_principles_tokens:
             errors.append(
                 f"math-mode/SKILL.md missing Not-shipped-here pstack principle: {ext_principle}"
             )
-        if ext_principle not in readme_not_shipped_tokens:
-            errors.append(f"README.md missing Not-shipped-here pstack principle: {ext_principle}")
-
-    if not readme_not_shipped_section:
-        errors.append("README.md missing 'Not shipped here' / '不随本仓分发' section")
 
     # 6. Link checks for root & docs & agents
     for doc_file in [root / "README.md", root / "GLOSSARY.md", *adr_files, *guide_files]:

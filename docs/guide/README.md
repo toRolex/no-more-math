@@ -1,6 +1,6 @@
 # `math-mode` 使用指南
 
-本指南面向首次使用 `no-more-math` 的数学研究者。日常研究不需要记住全部 22 个技能和 17 套操作流程：记住单一入口 `/math-mode` 即可；不确定选哪条路时问 `/math-help`；首次使用前用 `/setup-math-mode` 配好数学工种模型路由。
+本指南面向首次使用 `no-more-math` 的数学研究者。日常研究不需要记住全部 22 个技能和 17 套操作流程：记住单一入口 `/math-mode` 即可；不确定选哪条路时问 `/math-help`；需要自定义各角色模型或启用跨家族对抗审稿时，再用 `/setup-math-mode` 配置数学工种模型路由。
 
 完整术语见 [GLOSSARY.md](../../GLOSSARY.md)，架构设计理由见 [ADR 0001](../adr/0001-single-source-and-symlink-distribution.md)、[ADR 0002](../adr/0002-pstack-boundary-and-not-shipped-here.md) 与 [ADR 0003](../adr/0003-math-model-routing-and-four-verification-gates.md)。
 
@@ -38,7 +38,7 @@ uv run python scripts/validate_suite.py \
 
 ### 配置数学工种模型
 
-安装完成后，在会话中输入 `/setup-math-mode`。它会读取本机 `~/.agents/model-availability.md`，避开禁用模型并遵守推理强度上限，生成或更新独立的用户级配置 `~/.agents/math-models.md`。
+安装完成后，如需自定义各角色模型、调整预算或启用跨家族审稿，在会话中输入 `/setup-math-mode`（Codex 里选 `$setup-math-mode`）。它会读取本机 `~/.agents/model-availability.md`（若存在），避开禁用模型并遵守推理强度上限，将配置写入当前客户端对应的数学模型规则文件；路径、回退与生效说明见 [README.md](../../README.md#改成你自己的)。
 
 ## 2. 常用提示词配方
 
@@ -75,16 +75,16 @@ flowchart TD
     G -->|负信号回馈全队| C
     F -->|幸存候选| H["人类周期拍板 (ketchup): 留 / 停 / 分裂衍生"]
     H -->|继续深化或分叉| C
-    H -->|进入收尾验收| I["四道硬验证门 (refute + statement-auditor + 证书重放 + Lean 内核)"]
+    H -->|进入收尾验收| I["按目标证据档位运行所需验证门 (refute / statement-auditor / 证书重放 / Lean 内核)"]
     I -->|任一门打回或引理变更| J["最小回退面 (lemma-blast-radius)"]
     J --> C
-    I -->|全部通过| K["按 6 档 Claim Tier 打包可传授交付 (package-result)"]
+    I -->|所需门通过| K["按 6 档 Claim Tier 打包可传授交付 (package-result)"]
 ```
 
 这个闭环有四条核心纪律：
 
 1. **坏点子不是沉没成本**：每条被剪枝的路线都必须把具体的边界反例、退化例子或结构障碍写入 `Dead-End Ledger`，让其他并行分支立即避开同一堵墙。
-2. **探索轻量、验收从严**：探索分支用低成本小规模探测与半小时级脚本快速试错；只有准备把结论升档为 `已审`、`证书` 或 `Lean 内核` 时，才启动四道硬验证门。
+2. **探索轻量、验收从严**：探索分支用低成本小规模探测与半小时级脚本快速试错；收尾时按目标证据档位只跑所需验证门（`Candidate` 不跑审查，计算证书仅用于计算主张，Lean 仅在目标为 `Lean Kernel` 时启动）。
 3. **人类只做高杠杆拍板**：主协调代理负责并行撒网、初筛与汇总，通过 `ketchup` 给出聚焦决策的简报，由研究者在周期节点拍板保留、终止或分叉路线。
 4. **任何成果必须可传授**：最终交付通过 `package-result` 输出 6 档证据阶梯标定、精确复现命令、未覆盖边界与每步可追溯的人类可读证明链。
 
