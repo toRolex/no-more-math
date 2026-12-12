@@ -206,6 +206,8 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str | bool] | None, str | No
             return None, f"malformed YAML frontmatter entry at line {lineno}: {raw_line!r}"
         key, val = raw_line.split(":", 1)
         key_clean = key.strip()
+        if key_clean in fields:
+            return None, f"duplicate key {key_clean!r} at line {lineno}, keep one definition"
         parsed_val, is_quoted, val_err = _validate_yaml_scalar(key_clean, val, lineno)
         if val_err or parsed_val is None:
             return None, val_err
@@ -309,7 +311,7 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
     errors: list[str] = []
 
     # 1. Domain docs & README
-    for required_doc in ("README.md", "GLOSSARY.md"):
+    for required_doc in ("AGENTS.md", "README.md", "GLOSSARY.md"):
         if not (root / required_doc).is_file():
             errors.append(f"Missing required root doc: {required_doc}")
 
@@ -402,8 +404,19 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
     entry_triggers_tokens = extract_backtick_tokens(extract_section(entry_text, "Non-negotiables"))
     entry_principles_tokens = extract_backtick_tokens(extract_section(entry_text, "Principles"))
 
+    for companion in FUNCTIONAL_SKILLS:
+        if companion != "math-mode" and companion not in entry_triggers_tokens:
+            errors.append(f"Add `{companion}` to math-mode Non-negotiables")
+
+    routes = strip_code_fences(extract_section(entry_text, "Playbooks"))
+    routes = re.sub(r"`[^`\n]*`", "", routes)
+    targets = {
+        match[1].removeprefix("./")
+        for match in INLINE_LINK_RE.finditer(routes)
+        if not match[0].startswith("!")
+    }
     for pb in PLAYBOOKS:
-        if f"playbooks/{pb}.md" not in entry_text:
+        if f"playbooks/{pb}.md" not in targets:
             errors.append(f"math-mode/SKILL.md missing route link to playbooks/{pb}.md")
 
     for principle in PRINCIPLE_SKILLS:
@@ -421,7 +434,10 @@ def validate_repo(root: Path, fleet_presets: Path | None = None) -> list[str]:
             )
 
     # 6. Link checks for root & docs & agents
-    for doc_file in [root / "README.md", root / "GLOSSARY.md", *adr_files, *guide_files]:
+    for doc_file in [
+        root / "AGENTS.md", root / "README.md", root / "GLOSSARY.md",
+        *adr_files, *guide_files, *(root / "docs/agents").glob("*.md"),
+    ]:
         if doc_file.is_file():
             errors.extend(check_links(root, doc_file, boundary=root))
     for agent_rel in CANONICAL_AGENTS:
@@ -846,6 +862,35 @@ def run_negative_calibration(root: Path) -> list[str]:
                     f"{expected_substr!r}, got {found!r}"
                 )
 
+    def replace_once(repo: Path, path: str, old: str, new: str) -> None:
+        file = repo / path
+        file.write_text(file.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
+
+    entry = "skills/math-mode/SKILL.md"
+    expect_failure(
+        "duplicate-key", "duplicate key 'name'",
+        lambda r: replace_once(r, entry, "name: math-mode", "name: wrong\nname: math-mode"),
+    )
+    expect_failure(
+        "missing-companion", "Add `math-help`",
+        lambda r: replace_once(r, entry, "`math-help`", "`other-help`"),
+    )
+    expect_failure(
+        "plain-text-route", "missing route link to playbooks/prove.md",
+        lambda r: replace_once(r, entry, "[prove](playbooks/prove.md)", "playbooks/prove.md"),
+    )
+    expect_failure(
+        "missing-root-index", "Missing required root doc: AGENTS.md",
+        lambda r: (r / "AGENTS.md").unlink(),
+    )
+    expect_failure(
+        "missing-agent-guide", "Broken link in AGENTS.md",
+        lambda r: (r / "docs/agents/domain.md").unlink(),
+    )
+    expect_failure(
+        "broken-domain-link", "Broken link in docs/agents/domain.md",
+        lambda r: replace_once(r, "docs/agents/domain.md", "../../GLOSSARY.md", "../../gone.md"),
+    )
     expect_failure(
         "drifted-bundled-prompt",
         "Stale bundled copy",

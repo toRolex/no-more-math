@@ -22,11 +22,7 @@ Scope boundary: use this skill for mathematical computational certificates. Use 
 
 1. **Inspect repository primaries.** Gather target claim, covered domain, raw parameters/witnesses, and generator scripts (for understanding structure only). Choose `<skills>` from existing project skill folders (default `.agents/skills/`). Ask the user only for facts absent from the repo; flag unreplayable external dependencies immediately.
 2. **Write the independent replay script and negative calibration entry** under `<skills>/verify-<claim>/scripts/`, runnable via `uv run`. Check every premise and conclusion with explicit `if` guards printing failing object ID, expected condition, and measured exact value. Run negative calibration in a temp directory so real witnesses stay untouched.
-3. **Write `<skills>/verify-<claim>/SKILL.md`** with valid YAML frontmatter (`name: verify-<claim>`, accurate `description`), zero placeholders, anchored claim/scope, external-unverified notices (if any), one `uv run` replay command, independent reconstruction and zero-`assert` notes, dual-calibration instructions, and `sync_commit` + covered file list.
-4. **Prove end-to-end before handoff.** Follow the generated `SKILL.md` cold:
-   - run the positive replay command (including under `python -O` to confirm zero `assert` reliance);
-   - run the syntactically valid, mathematically wrong negative calibration and confirm non-zero failure at the target mathematical check;
-   - verify temp files are cleaned and real witnesses remain untouched.
-   Fix verifier bugs or report real mathematical failures; never weaken checks to pass.
+3. **Write `<skills>/verify-<claim>/SKILL.md`** with valid frontmatter (`name: verify-<claim>`, accurate `description`) and no placeholders. Include the four pinned facts, `sync_commit`, covered files, external notices, independent reconstruction, explicit checks and both calibration commands.
+4. **Replay from that file alone.** Run the original normally and under `python -O`. Confirm the negative fails at the intended check, temporary files are gone and witnesses are unchanged. Fix verifier bugs or report mathematical failures. Never weaken checks to pass.
 
-**Reply:** verified claim and scope, replay command, independent reconstruction method, positive (`-O`) and negative calibration outputs, `sync_commit`, any `External, unverified locally` notices, and pointer to `/maintain-certificate-verifier`.
+Report the pinned facts, `sync_commit`, reconstruction method, optimized and negative results, and any `External, unverified locally` evidence.
